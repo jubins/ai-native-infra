@@ -1,6 +1,6 @@
 # Chapter 2 — First Principles and Architectural Patterns
 
-![ch02](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml/badge.svg)
+[![ch02_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml)
 
 Companion code for chapter 2 of *AI-Native Infrastructure*.
 

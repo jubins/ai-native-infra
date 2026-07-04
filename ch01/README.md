@@ -1,6 +1,6 @@
 # Chapter 1 — The AI-Native Paradigm Shift
 
-![ch01](https://github.com/jubins/ai-native-infra/actions/workflows/ch01.yml/badge.svg)
+[![ch01_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch01.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch01.yml)
 
 Companion code for chapter 1 of *AI-Native Infrastructure*.
 

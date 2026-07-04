@@ -2,8 +2,9 @@
 
 Companion code for *AI-Native Infrastructure* by Jubin Soni, published by Manning Publications Co.
 
-[![ch02 build](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml)
-[![ch03 build](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml)
+[![ch01_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch01.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch01.yml)
+[![ch02_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml)
+[![ch03_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml)
 [![License](https://img.shields.io/badge/license-Manning%20Publications-blue)](LICENSE)
 
 ---
@@ -28,10 +29,10 @@ A practical guide to infrastructure where AI is a core architectural primitive �
 Each chapter folder contains:
 
 - **`companion/listings/`** — standalone runnable files, one per numbered listing in the book
-- **`companion/build/`** (chapters 2 and 3) — a runnable Docker Compose platform that evolves across chapters
+- **`companion/build/`** — a runnable platform that evolves across chapters (chapters 2 and 3 use Docker Compose; chapter 1 is standalone Python)
 - **`README.md`** — setup instructions, listing index, and notes specific to that chapter
 
-Code in chapters 2 and 3 is covered by CI smoke tests that run on every push.
+All chapters are covered by CI smoke tests that run on every pull request.
 
 ---
 
@@ -51,9 +52,15 @@ Code in chapters 2 and 3 is covered by CI smoke tests that run on every push.
 > Introduces the bounded-intelligence envelope: structured LLM calls, deterministic fallbacks, audit logging, and scope limits.
 
 ```bash
-pip install -r ch01/companion/requirements.txt
+cd ch01/companion
+pip install -r requirements.txt
 export GEMINI_API_KEY="your-key-here"
-python ch01/companion/listings/listing_1_1_structured_llm_call.py
+
+# Run a standalone listing
+python listings/listing_1_1_structured_llm_call.py
+
+# Run the full health checker (Listings 1.4–1.9)
+python build/health_checker/main.py
 ```
 
 See [ch01/README.md](ch01/README.md) for the full listing index.
