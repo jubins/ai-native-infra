@@ -24,7 +24,7 @@ jobs:
 
       - name: Listing 1.3 — naive checker imports cleanly
         working-directory: ch01/companion
-        run: python -c "import ast; ast.parse(open('listings/listing_1_3_naive_health_checker.py').read())"
+        run: python -c "import ast; ast.parse(open('build/health_checker/listing_1_3_naive_health_checker.py').read())"
 
       - name: Listings 1.4-1.9 — fallback path runs without API key
         working-directory: ch01/companion/build/health_checker
