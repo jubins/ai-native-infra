@@ -1,6 +1,6 @@
 # Chapter 3 — API Design and Contract Evolution
 
-![ch03](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml/badge.svg)
+[![ch03_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml)
 
 Companion code for chapter 3 of *AI-Native Infrastructure*.
 

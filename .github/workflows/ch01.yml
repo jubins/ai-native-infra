@@ -1,0 +1,42 @@
+name: ch01_build
+
+on:
+  pull_request:
+    paths:
+      - "ch01/**"
+      - ".github/workflows/ch01.yml"
+
+jobs:
+  smoke:
+    name: Standalone listings and health checker smoke tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        working-directory: ch01/companion
+        run: pip install --quiet -r requirements.txt
+
+      - name: Listing 1.3 — naive checker imports cleanly
+        working-directory: ch01/companion
+        run: python -c "import ast; ast.parse(open('listings/listing_1_3_naive_health_checker.py').read())"
+
+      - name: Listings 1.4-1.9 — fallback path runs without API key
+        working-directory: ch01/companion/build/health_checker
+        env:
+          GEMINI_API_KEY: "dummy-key-for-ci"
+        run: |
+          output=$(python main.py 2>/dev/null)
+          echo "$output"
+          echo "$output" | grep -q "Source:     fallback" || \
+            { echo "ERROR: expected fallback source"; exit 1; }
+          echo "$output" | grep -q "Severity:   critical" || \
+            { echo "ERROR: expected critical severity for OOM log"; exit 1; }
+          echo "$output" | grep -q "Severity:   high" || \
+            { echo "ERROR: expected high severity for ERROR log"; exit 1; }
+          echo "All checks passed."
