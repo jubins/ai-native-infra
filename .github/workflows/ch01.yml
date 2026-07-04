@@ -1,4 +1,4 @@
-name: ch01_listings
+name: ch01_build
 
 on:
   pull_request:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   smoke:
-    name: Standalone listings smoke tests
+    name: Standalone listings and health checker smoke tests
     runs-on: ubuntu-latest
 
     steps:
@@ -20,27 +20,23 @@ jobs:
 
       - name: Install dependencies
         working-directory: ch01/companion
-        run: pip install --quiet -r requirements-lock.txt
+        run: pip install --quiet -r requirements.txt
 
       - name: Listing 1.3 — naive checker imports cleanly
         working-directory: ch01/companion
-        run: python -c "import listings.listing_1_3_naive_health_checker" 2>&1 | grep -v "^$" || true
+        run: python -c "import ast; ast.parse(open('listings/listing_1_3_naive_health_checker.py').read())"
 
-      - name: Listing 1.4-1.9 — fallback path runs without API key
-        working-directory: ch01/companion
+      - name: Listings 1.4-1.9 — fallback path runs without API key
+        working-directory: ch01/companion/build/health_checker
+        env:
+          GEMINI_API_KEY: "dummy-key-for-ci"
         run: |
-          python - <<'EOF'
-          import sys, os
-          # Run without a real key; analyze() must fall back to regex and return.
-          os.environ["GEMINI_API_KEY"] = "dummy-key-for-ci"
-          from listings.listing_1_4_to_1_9_health_checker import (
-              IntelligentHealthChecker, Severity
-          )
-          checker = IntelligentHealthChecker()
-          result = checker.analyze(
-              "2026-03-14 14:22:33 CRITICAL OrderWorker - OOMKilled."
-          )
-          assert result.source == "fallback", f"Expected fallback, got {result.source}"
-          assert result.severity == Severity.CRITICAL, f"Expected CRITICAL, got {result.severity}"
-          print(f"OK  fallback produced severity={result.severity.value} source={result.source}")
-          EOF
+          output=$(python main.py 2>/dev/null)
+          echo "$output"
+          echo "$output" | grep -q "Source:     fallback" || \
+            { echo "ERROR: expected fallback source"; exit 1; }
+          echo "$output" | grep -q "Severity:   critical" || \
+            { echo "ERROR: expected critical severity for OOM log"; exit 1; }
+          echo "$output" | grep -q "Severity:   high" || \
+            { echo "ERROR: expected high severity for ERROR log"; exit 1; }
+          echo "All checks passed."
