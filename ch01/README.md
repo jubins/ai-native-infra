@@ -5,6 +5,7 @@ Companion folder for **Chapter 1 — The AI-Native Paradigm Shift**.
 ## Setup
 
 ```bash
+cd ch01/companion
 pip install -r requirements.txt
 export GEMINI_API_KEY="your-api-key-here"
 ```
@@ -20,10 +21,11 @@ book was written against), use the lock file instead:
 pip install -r requirements-lock.txt
 ```
 
-Then run any listing directly:
+Then run any listing directly from inside `ch01/companion/`:
 
 ```bash
 python listings/listing_1_1_structured_llm_call.py
+python listings/listing_1_4_to_1_9_health_checker.py
 ```
 
 ## Structure

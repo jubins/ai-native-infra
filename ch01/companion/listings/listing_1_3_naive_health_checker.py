@@ -5,7 +5,7 @@ This is the deliberately-flawed first version. It works, but it
 violates every governance principle: unstructured output, no fallback,
 no audit logging, no scope limits.
 
-The production-shaped version is in listing_1_4_to_1_8_health_checker.py.
+The production-shaped version is in listing_1_4_to_1_9_health_checker.py.
 """
 import os
 
