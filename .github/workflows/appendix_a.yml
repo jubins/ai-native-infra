@@ -1,0 +1,46 @@
+name: appendix_a_build
+
+on:
+  pull_request:
+    paths:
+      - "appendix_a/**"
+      - ".github/workflows/appendix_a.yml"
+
+jobs:
+  smoke:
+    name: Health checker and ch02 setup smoke tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        working-directory: appendix_a
+        run: pip install --quiet -r requirements.txt
+
+      - name: Listing A.2 — naive checker parses cleanly
+        working-directory: appendix_a
+        run: python -c "import ast; ast.parse(open('listing_a_2_naive_health_checker.py').read())"
+
+      - name: Listings A.3–A.8 — fallback path runs without API key
+        working-directory: appendix_a
+        env:
+          GEMINI_API_KEY: "dummy-key-for-ci"
+        run: |
+          output=$(python health_checker_main.py 2>/dev/null)
+          echo "$output"
+          echo "$output" | grep -q "Source:     fallback" || \
+            { echo "ERROR: expected fallback source"; exit 1; }
+          echo "$output" | grep -q "Severity:   critical" || \
+            { echo "ERROR: expected critical severity for OOM log"; exit 1; }
+          echo "$output" | grep -q "Severity:   high" || \
+            { echo "ERROR: expected high severity for ERROR log"; exit 1; }
+          echo "All checks passed."
+
+      - name: ch02_setup.py — module loads without API key
+        working-directory: appendix_a
+        run: python -c "import ch02_setup; print('ch02_setup loaded OK')"

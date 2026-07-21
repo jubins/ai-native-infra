@@ -6,5 +6,6 @@
 # The build/ directories inside each chapter contain their own per-service
 # requirements.txt files used by Docker — do not replace those with this file.
 
-google-genai~=1.74   # Gemini SDK with native structured output
-pydantic~=2.13       # Schema validation for structured LLM responses
+google-generativeai==0.8.0  # SDK used by Appendix A health checker (Listings A.2–A.8)
+google-genai~=1.74          # Gemini SDK with native structured output (ch02+)
+pydantic~=2.13              # Schema validation for structured LLM responses
