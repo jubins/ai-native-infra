@@ -5,6 +5,7 @@ Companion code for *AI-Native Infrastructure* by Jubin Soni, published by Mannin
 [![ch01_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch01.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch01.yml)
 [![ch02_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml)
 [![ch03_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml)
+[![appendix_a_build](https://github.com/jubins/ai-native-infra/actions/workflows/appendix_a.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/appendix_a.yml)
 [![License](https://img.shields.io/badge/license-Manning%20Publications-blue)](LICENSE)
 
 ---
@@ -103,15 +104,20 @@ See [ch03/README.md](ch03/README.md) for the full listing index and smoke test d
 
 ---
 
-### Appendix A — Shared Setup
+### Appendix A — Running the Code Listings
 
-Shared scaffolding (`ch02_setup.py`) used by chapter 2 standalone listings: the bounded-intelligence envelope, embedding helper, and sample product catalog.
+> The complete intelligent health checker build (Listings A.1–A.8) moved from chapter 1, plus the shared `ch02_setup.py` scaffolding used by chapter 2 standalone listings.
 
 ```bash
 pip install -r appendix_a/requirements.txt
+export GEMINI_API_KEY="your-key-here"   # optional — fallback runs without it
+
+# Run the full health checker (Listings A.3–A.8)
+cd appendix_a
+python health_checker_main.py
 ```
 
-See [appendix_a/README.md](appendix_a/README.md) for details.
+See [appendix_a/README.md](appendix_a/README.md) for the full listing index.
 
 ---
 

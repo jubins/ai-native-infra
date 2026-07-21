@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - "ch02/**"
-      - "appendix_a/**"
       - ".github/workflows/ch02.yml"
 
 jobs:
