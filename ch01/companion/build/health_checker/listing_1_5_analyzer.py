@@ -29,7 +29,7 @@ Return only valid JSON."""                                             # B
 
     def __init__(self):
         genai.configure(api_key=os.environ["GEMINI_API_KEY"])
-        self.model = genai.GenerativeModel("gemini-3-flash-preview")
+        self.model = genai.GenerativeModel("gemini-3.1-flash-lite")
 
     def analyze(self, log_line: str) -> HealthAssessment:
         """Main entry point. Always returns."""

@@ -16,7 +16,7 @@ import os
 import google.generativeai as genai
 
 genai.configure(api_key=os.environ["GEMINI_API_KEY"])
-_model = genai.GenerativeModel("gemini-1.5-flash")
+_model = genai.GenerativeModel("gemini-3.1-flash-lite")
 
 _STATIC_TEMPLATES = {
     "professional": "{name}. Priced at ${price}.",
