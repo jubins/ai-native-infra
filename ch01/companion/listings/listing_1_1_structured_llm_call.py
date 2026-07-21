@@ -1,13 +1,9 @@
 """
 Listing 1.1 — A structured LLM call with Gemini.
 
-Demonstrates the fundamental pattern of AI-native infrastructure:
-send unstructured operational data to an LLM, receive structured
-output back.
-
 Run:
     export GEMINI_API_KEY="your-key"
-    pip install google-generativeai==0.8.0
+    pip install -r requirements.txt
     python listing_1_1_structured_llm_call.py
 """
 import google.generativeai as genai

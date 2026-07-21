@@ -56,12 +56,7 @@ All chapters are covered by CI smoke tests that run on every pull request.
 cd ch01/companion
 pip install -r requirements.txt
 export GEMINI_API_KEY="your-key-here"
-
-# Run a standalone listing
 python listings/listing_1_1_structured_llm_call.py
-
-# Run the full health checker (Listings 1.4–1.9)
-python build/health_checker/main.py
 ```
 
 See [ch01/README.md](ch01/README.md) for the full listing index.
