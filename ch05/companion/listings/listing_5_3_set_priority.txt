@@ -1,0 +1,18 @@
+# Listing 5.3 Priority as the higher of a rule and a hint
+# Pseudocode from chapter 5. The runnable version lives in ../build/.
+
+def set_priority(event, decision):
+    rule = "urgent" if event.shipping_tier == "express" else "normal"  #A
+    hint = decision.priority if decision.kind == "route" else "normal"
+    if urgent_share(last = 1 min) > 0.10:
+        hint = "normal"                                                #B
+    level = max(rule, hint, key = RANK)
+    if level == "urgent":
+        producer.send("orders.confirmed.urgent", key = event.order_id,
+                      value = event, headers = {"source": event.position}) #C
+    return level, reason(rule, hint)                                   #D
+
+# #A The rule needs no note and no model. It encodes what the express tier already promises.
+# #B The cap applies to hints alone. An express order is urgent even when the lane is busy.
+# #C The copy keeps order_id as its key. Urgent work for one order stays in one partition of the lane.
+# #D The reason travels with the notification and into the audit row. A reviewer sees which side raised the level.

@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# ci_smoke.sh: asserting checks for the chapter 5 build, with no API keys.
+# The router runs on the deterministic `fake` embedder, the refresher skips
+# its ask_model call (MODEL_PROVIDER=none), and the fallback check points the
+# router at the real embedding provider with an invalid key.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+PASS=0; FAIL=0
+pass() { echo -e "\033[32m✓  $*\033[0m"; PASS=$((PASS + 1)); }
+fail() { echo -e "\033[31m✗  $*\033[0m"; FAIL=$((FAIL + 1)); }
+hr()   { printf '\n%s\n' "------------------------------------------------------------"; }
+sql()  { docker compose exec -T postgres psql -U platform -d platform -tAc "$1"; }
+topic() { docker compose exec -T kafka kafka-console-consumer.sh --bootstrap-server kafka:9092 \
+            --topic "$1" --from-beginning --timeout-ms 8000 2>/dev/null || true; }
+wait_for() {   # wait_for "<sql returning a count>" <expected-min> <seconds>
+  for _ in $(seq 1 "$3"); do
+    [ "$(sql "$1")" -ge "$2" ] 2>/dev/null && return 0; sleep 1
+  done; return 1
+}
+
+cat > .env <<'ENV'
+MODEL_PROVIDER=none
+EMBEDDING_PROVIDER=fake
+EMBEDDING_MODEL=fake-bow-256
+ENV
+
+docker compose up -d --build
+./scripts/refresh_route_table.sh
+
+hr
+[ "$(sql "SELECT count(*) FROM capabilities WHERE kind = 'consumer'")" = "3" ] \
+  && pass "[1] registry published: three consumer entries beside gateway entries" \
+  || fail "[1] consumer entries missing from capabilities"
+
+hr
+./scripts/send_order_confirmed.sh 5521 --shipping-tier standard \
+    --note "Wrong flat number on my account, it is 12B."
+wait_for "SELECT count(*) FROM routing_audit WHERE order_id = '5521'" 1 30 \
+  && pass "[2] audit row written for order 5521" || fail "[2] no audit row for 5521"
+row=$(sql "SELECT kind || ',' || array_to_string(topics, ' ') || ',' || priority || ',' || coalesce(source,'') FROM routing_audit WHERE order_id = '5521' ORDER BY id DESC LIMIT 1")
+echo "    audit: $row"
+[[ "$row" == "route,route.fulfillment,urgent,orders.confirmed/"* ]] \
+  && pass "[3] note routed to route.fulfillment and raised to urgent, source recorded" \
+  || fail "[3] unexpected decision: $row"
+topic route.fulfillment | grep -q '"order_id": "5521"' \
+  && pass "[4] notification on route.fulfillment" || fail "[4] no notification on route.fulfillment"
+wait_for "SELECT count(*) FROM processed_orders WHERE order_id = '5521' AND lane = 'urgent'" 1 30 \
+  && pass "[5] Orders started 5521 once, from the urgent lane" || fail "[5] 5521 not started from urgent lane"
+
+hr
+./scripts/send_order_confirmed.sh 5522 --shipping-tier standard
+wait_for "SELECT count(*) FROM routing_audit WHERE order_id = '5522' AND reason = 'no_note'" 1 30 \
+  && pass "[6] no note: no_route, no embedding call" || fail "[6] 5522 not recorded as no_note"
+wait_for "SELECT count(*) FROM processed_orders WHERE order_id = '5522' AND lane = 'normal'" 1 30 \
+  && pass "[7] Orders processed 5522 on the normal lane" || fail "[7] 5522 not processed"
+
+hr
+./scripts/send_order_confirmed.sh 5523 --shipping-tier express
+wait_for "SELECT count(*) FROM processed_orders WHERE order_id = '5523' AND lane = 'urgent'" 1 30 \
+  && pass "[8] express rule puts 5523 on the urgent lane" || fail "[8] 5523 not on urgent lane"
+
+hr
+printf 'MODEL_PROVIDER=none\nEMBEDDING_PROVIDER=voyage\nEMBEDDING_API_KEY=invalid\n' > .env
+docker compose up -d --force-recreate event-router
+sleep 5
+./scripts/send_order_confirmed.sh 5524 --shipping-tier standard \
+    --note "Please deliver to the side door, the flat number is 4C."
+wait_for "SELECT count(*) FROM routing_audit WHERE order_id = '5524' AND reason = 'embedding_unavailable'" 1 40 \
+  && pass "[9] embedding failure recorded as embedding_unavailable" || fail "[9] fallback not recorded"
+wait_for "SELECT count(*) FROM processed_orders WHERE order_id = '5524'" 1 30 \
+  && pass "[10] Orders still processed 5524 with the embedding provider down" || fail "[10] 5524 not processed"
+topic route.retry | grep -q 'orders.confirmed/' \
+  && pass "[11] source position waits on route.retry" || fail "[11] nothing on route.retry"
+
+hr
+echo "  passed: $PASS"; echo "  failed: $FAIL"
+rm -f .env
+if [ "$FAIL" -ne 0 ]; then docker compose logs --tail=80 event-router orders; exit 1; fi

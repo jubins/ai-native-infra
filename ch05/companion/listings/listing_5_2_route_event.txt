@@ -1,0 +1,32 @@
+# Listing 5.2 Matching a delivery note against the route table
+# Pseudocode from chapter 5. The runnable version lives in ../build/.
+
+THRESHOLD, MARGIN = 0.60, 0.05                     # starting points  #A
+EMBED_TIMEOUT, MAX_HOLD = 250 ms, 1 s
+
+def route_event(event, table):
+    if not event.delivery_note:
+        return NoRoute(reason = "no_note")
+    key = (normalize(event.delivery_note), table.version)
+    if (hit := decision_cache.get(key)) is not None:
+        return hit
+    vector = embed(event.delivery_note, timeout = EMBED_TIMEOUT,
+                   retries = 1, deadline = event.polled_at + MAX_HOLD)  #B
+    if vector is None:
+        return Retry(topic = "route.retry", reason = "embedding_timeout") #C
+    best, runner_up = table.nearest(vector, k = 2, kind = "consumer")
+    if best.score < THRESHOLD:
+        return NoRoute(reason = "below_threshold")                     #D
+    if best.score - runner_up.score < MARGIN:
+        return Route(topics = ["route.support"],
+                     candidates = [best, runner_up])                   #E
+    decision = Route(topics = best.topics, score = best.score,
+                     priority = best.priority)
+    decision_cache.set(key, decision, ttl = 10 min)
+    return decision
+
+# #A The gateway's values are where event routing starts. The values for events come from notes that their consumers labeled.
+# #B The deadline caps the hold on the partition. Two attempts at 250 ms fit inside it.
+# #C With no caller waiting, a failure means later. The note goes to a retry topic and the event moves on.
+# #D A note like "Thanks!" ends here, and that is correct. The event has already reached Orders.
+# #E Two close matches go to a person on support with both candidates attached. The router never picks between them.

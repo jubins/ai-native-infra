@@ -1,0 +1,31 @@
+name: ch05_build
+
+on:
+  pull_request:
+    paths:
+      - "ch05/**"
+      - ".github/workflows/ch05.yml"
+
+jobs:
+  unit:
+    name: Router decision unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r ch05/companion/build/app/requirements.txt pytest
+      - name: Test
+        working-directory: ch05/companion/build
+        run: EMBEDDING_PROVIDER=fake python -m pytest tests -q
+
+  smoke:
+    name: Event router smoke tests (no API keys)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run smoke tests
+        working-directory: ch05/companion/build
+        run: bash ci_smoke.sh
