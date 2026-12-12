@@ -7,21 +7,25 @@ on:
       - ".github/workflows/ch01.yml"
 
 jobs:
-  smoke:
-    name: Standalone listing smoke test
+  unit:
+    name: Control plane, guardrail and envelope unit tests
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r ch01/companion/build/app/requirements.txt pytest
+      - name: Test
+        working-directory: ch01/companion/build
+        run: python -m pytest tests -q
 
-      - name: Install dependencies
-        working-directory: ch01/companion
-        run: pip install --quiet -r requirements.txt
-
-      - name: Listing 1.1 — structured LLM call parses cleanly
-        working-directory: ch01/companion
-        run: python -c "import ast; ast.parse(open('listings/listing_1_1_structured_llm_call.py').read())"
+  smoke:
+    name: Routing control plane smoke tests (no API keys)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run smoke tests
+        working-directory: ch01/companion/build
+        run: bash ci_smoke.sh

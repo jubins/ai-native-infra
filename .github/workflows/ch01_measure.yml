@@ -1,0 +1,26 @@
+name: ch01_measured_run
+
+# Manual run with a real key, for the chapter's measured numbers.
+# Needs the repository secret MODEL_API_KEY.
+on:
+  workflow_dispatch:
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write .env from secrets
+        working-directory: ch01/companion/build
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+        run: |
+          cp .env.example .env
+          sed -i "s|^MODEL_API_KEY=.*|MODEL_API_KEY=${MODEL_API_KEY}|" .env
+      - name: Measured run
+        working-directory: ch01/companion/build
+        run: ./scripts/measured_run.sh
+      - name: Remove .env
+        if: always()
+        working-directory: ch01/companion/build
+        run: rm -f .env
