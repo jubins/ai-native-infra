@@ -1,0 +1,4 @@
+.env
+.env.measured
+__pycache__/
+.pytest_cache/

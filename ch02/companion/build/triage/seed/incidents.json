@@ -1,0 +1,14 @@
+[
+  {"summary": "Orders database pool exhausted: a nightly report query held connections open, requests timed out acquiring a connection.", "service": "orders", "category": "db_pool_exhausted", "confirmed_by": "oncall-orders"},
+  {"summary": "Checkout pool exhausted after a deploy raised worker count above the database connection limit; remaining connection slots are reserved.", "service": "checkout", "category": "db_pool_exhausted", "confirmed_by": "oncall-checkout"},
+  {"summary": "Orders pool waiting climbed during a traffic spike; idle stayed at zero until autoscaling added replicas.", "service": "orders", "category": "db_pool_exhausted", "confirmed_by": "oncall-orders"},
+  {"summary": "Payment provider timeouts on checkout; the provider status page showed degraded API latency.", "service": "checkout", "category": "payment_timeout", "confirmed_by": "oncall-checkout"},
+  {"summary": "Gateway rejected requests with invalid JWT signature after a signing key rotation was not rolled out to all pods.", "service": "gateway", "category": "auth_failure", "confirmed_by": "oncall-platform"},
+  {"summary": "Catalog pods failed writes with no space left on device; the log volume filled with debug logs.", "service": "catalog", "category": "disk_full", "confirmed_by": "oncall-platform"},
+  {"summary": "Catalog search timed out calling the upstream search cluster during an index rebuild.", "service": "catalog", "category": "upstream_timeout", "confirmed_by": "oncall-catalog"},
+  {"summary": "Orders requests timed out acquiring a connection while a migration held a long lock on the orders table.", "service": "orders", "category": "db_pool_exhausted", "confirmed_by": "oncall-orders"},
+  {"summary": "Checkout calls to orders failed with connection refused while orders pods restarted during a rollout.", "service": "checkout", "category": "upstream_timeout", "confirmed_by": "oncall-checkout"},
+  {"summary": "Redis evictions caused cache misses on catalog and a surge of database reads; no errors reached customers.", "service": "catalog", "category": "other", "confirmed_by": "oncall-catalog"},
+  {"summary": "Authentication failed for service-to-service calls after an expired client certificate on orders.", "service": "orders", "category": "auth_failure", "confirmed_by": "oncall-platform"},
+  {"summary": "Payment confirmation webhooks timed out; checkout retried and created duplicate payment attempts.", "service": "checkout", "category": "payment_timeout", "confirmed_by": "oncall-checkout"}
+]

@@ -29,7 +29,7 @@ What is new in chapter 3:
 - **Orders service** — `POST /orders` with idempotency keys (Listing 3.20), its own Postgres instance, and a machine-readable changelog (section 3.7.6).
 - The gateway and checkout services from chapter 2 are not used in this chapter — the focus is the catalog–orders pair and the contract patterns between them.
 
-> **To run:** bring down the chapter 2 stack first (`cd ch02/companion/build && docker compose -f listing_2_9_docker_compose.yml down`), then follow Setup below.
+> **To run:** bring down the chapter 2 stack first (`cd ch02/companion/build && docker compose down`), then follow Setup below.
 
 ## Setup
 

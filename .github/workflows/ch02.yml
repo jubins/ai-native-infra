@@ -7,25 +7,27 @@ on:
       - ".github/workflows/ch02.yml"
 
 jobs:
-  smoke:
-    name: Platform skeleton smoke tests
+  unit:
+    name: Triage worker unit tests
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
-
-      - name: Start the stack
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r ch02/companion/build/triage/requirements.txt pytest pyflakes
+      - name: Lint
+        run: pyflakes ch02/companion/build
+      - name: Test
         working-directory: ch02/companion/build
-        run: bash listing_2_13_bring_up_build.sh
+        run: python -m pytest tests -q
 
-      - name: Wait for gateway to be ready
-        run: |
-          echo "Waiting for gateway (port 8080)..."
-          for i in $(seq 1 15); do
-            curl -sf http://localhost:8080/health >/dev/null 2>&1 && echo "gateway ready" && break
-            sleep 2
-          done
-
+  smoke:
+    name: Platform and triage smoke tests (no API keys)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - name: Run smoke tests
         working-directory: ch02/companion/build
-        run: bash smoke_test.sh
+        run: bash ci_smoke.sh
