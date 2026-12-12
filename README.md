@@ -5,6 +5,7 @@ Companion code for *AI-Native Infrastructure* by Jubin Soni, published by Mannin
 [![ch01_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch01.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch01.yml)
 [![ch02_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml)
 [![ch03_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml)
+[![ch05_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch05.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch05.yml)
 [![appendix_a_build](https://github.com/jubins/ai-native-infra/actions/workflows/appendix_a.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/appendix_a.yml)
 [![License](https://img.shields.io/badge/license-Manning%20Publications-blue)](LICENSE)
 
@@ -18,6 +19,7 @@ Companion code for *AI-Native Infrastructure* by Jubin Soni, published by Mannin
   - [Chapter 1 — The AI-Native Paradigm Shift](#chapter-1--the-ai-native-paradigm-shift)
   - [Chapter 2 — First Principles and Architectural Patterns](#chapter-2--first-principles-and-architectural-patterns)
   - [Chapter 3 — API Design and Contract Evolution](#chapter-3--api-design-and-contract-evolution)
+  - [Chapter 5 — Event-Driven Architecture](#chapter-5--event-driven-architecture)
   - [Appendix A — Shared Setup](#appendix-a--shared-setup)
 - [License](#license)
 
@@ -40,7 +42,7 @@ All chapters are covered by CI smoke tests that run on every pull request.
 ## Prerequisites
 
 - Python 3.10+
-- Docker and Docker Compose (chapters 2 and 3)
+- Docker and Docker Compose (chapters 2, 3 and 5)
 - A [Gemini API key](https://aistudio.google.com) — free tier covers all exercises
 - `curl`, `jq`, `uuidgen` (chapter 3 smoke tests; pre-installed on macOS)
 
@@ -96,6 +98,23 @@ make smoke
 ```
 
 See [ch03/README.md](ch03/README.md) for the full listing index and smoke test details.
+
+---
+
+### Chapter 5 — Event-Driven Architecture
+
+> Adds a semantic event router beside `orders.confirmed`: delivery notes matched against the route table, a priority that rules set and a match can only raise, enrichment on notifications, and a fallback to plain topic delivery.
+
+```bash
+cd ch05/companion/build
+cp .env.example .env        # set MODEL_API_KEY and EMBEDDING_API_KEY
+docker compose up -d --build
+./scripts/refresh_route_table.sh
+./scripts/send_order_confirmed.sh 5521 --shipping-tier standard \
+    --note "Wrong flat number on my account, it is 12B."
+```
+
+See [ch05/README.md](ch05/README.md) for the full listing index and the keyless smoke tests.
 
 ---
 

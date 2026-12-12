@@ -1,0 +1,10 @@
+# A gateway entry, kept beside the event entries in the same table.
+# The router searches only kind: consumer; the gateway never sees consumer rows.
+id:          tool:orders.get_order
+kind:        tool
+targets:     [orders]
+calls:       {topic: null, priority: normal}
+description: Look up the current state of one order by its id.
+does_not:    Does NOT change an order.
+examples:    ["where is order 5521", "show me my order"]
+owner:       orders

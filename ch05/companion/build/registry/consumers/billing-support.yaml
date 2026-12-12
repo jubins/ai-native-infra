@@ -1,0 +1,10 @@
+id:          event:billing-support
+kind:        consumer
+targets:     [support-assistant]
+calls:       {topic: route.support, priority: normal}
+category:    billing_issue
+description: Delivery notes that report a payment, charge or billing
+             problem with a confirmed order, or ask to cancel it for a refund.
+does_not:    Does NOT cover address changes or requests to return an item.
+examples:    ["I was charged twice for this", "my card shows two payments"]
+owner:       support

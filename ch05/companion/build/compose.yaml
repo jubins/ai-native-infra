@@ -1,0 +1,119 @@
+# Chapter 5 build: semantic event router and enrichment pipeline.
+# Start with `docker compose up -d --build` (Listing 5.8).
+
+x-app: &app
+  build: ./app
+  env_file:
+    - path: .env
+      required: false
+  environment: &app-env
+    KAFKA_BOOTSTRAP: kafka:9092
+    DATABASE_URL: postgresql://platform:platform@postgres:5432/platform
+    REDIS_URL: redis://redis:6379/0
+  depends_on:
+    kafka-init:
+      condition: service_completed_successfully
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  kafka:
+    image: apache/kafka:4.2.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # Puts kafka-console-consumer.sh on the PATH, as Listing 5.8 calls it.
+      PATH: /opt/kafka/bin:/opt/java/openjdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 24
+
+  kafka-init:
+    image: apache/kafka:4.2.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for t in orders.confirmed:3 orders.confirmed.urgent:3 route.fulfillment:1 route.support:1 route.returns:1 route.retry:1 events.patterns:1; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+            --topic "$${t%%:*}" --partitions "$${t##*:}" --replication-factor 1
+        done
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: platform
+      POSTGRES_DB: platform
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform -d platform"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "5434:5432"
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  event-router:
+    <<: *app
+    command: ["python", "-m", "router.main"]
+    environment:
+      <<: *app-env
+      MODEL_API_KEY: ""            # the router never reads the model key
+
+  route-retry:
+    <<: *app
+    command: ["python", "-m", "router.retry"]
+    environment:
+      <<: *app-env
+      MODEL_API_KEY: ""
+
+  orders:
+    <<: *app
+    command: ["python", "-m", "orders.main"]
+    environment:
+      <<: *app-env
+      MODEL_API_KEY: ""
+      EMBEDDING_API_KEY: ""
+
+  # Control-plane job and tools: run on demand with `docker compose run --rm`.
+  refresher:
+    <<: *app
+    profiles: ["jobs"]
+    command: ["python", "-m", "refresher.main"]
+    volumes:
+      - ./registry:/registry:ro
+
+  tools:
+    <<: *app
+    profiles: ["jobs"]
+    command: ["python", "-m", "tools.measure_run"]
+
+volumes:
+  pgdata:

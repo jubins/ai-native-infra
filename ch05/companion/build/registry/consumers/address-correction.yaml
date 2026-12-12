@@ -1,0 +1,11 @@
+# registry/consumers/address-correction.yaml, reviewed like code (Listing 5.6)
+id:          event:address-correction
+kind:        consumer
+targets:     [fulfillment-agent]
+calls:       {topic: route.fulfillment, priority: urgent}
+category:    address_correction
+description: Delivery notes that correct the address or delivery
+             details of a confirmed order before dispatch.
+does_not:    Does NOT cover returns, refunds or changes after dispatch.
+examples:    ["wrong flat number, it is 12B", "please use my new postcode"]
+owner:       orders

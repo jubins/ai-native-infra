@@ -1,0 +1,21 @@
+# Listing 5.5 The pattern proposer in the control plane
+# Pseudocode from chapter 5. The runnable version lives in ../build/.
+
+def propose_pattern(windows, unrouted):                  # every hour
+    rule = ask_model(
+        prompt   = describe(windows.summaries(last = 24 h),
+                            unrouted.clusters()),                    #A
+        schema   = PatternRule,  # fields, key, window, min_count, action
+        timeout  = 60 s,
+        fallback = None)
+    if rule is None:
+        return
+    errors = validate(rule)                                          #B
+    if errors:
+        audit.log("pattern_rejected", rule, errors)
+        return
+    open_review(rule, backtest = replay(rule, last = 7 days))        #C
+
+# #A Summaries and clusters, never raw events. The model sees counts and example notes, and no customer identifiers.
+# #B Deterministic checks: every field exists on the event, the window is at most one hour, and the action is one of the two allowed.
+# #C A person approves with the backtest in hand, which shows how often the rule would have fired last week. Nothing is published without that approval.
