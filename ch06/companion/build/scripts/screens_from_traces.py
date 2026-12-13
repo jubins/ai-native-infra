@@ -61,7 +61,10 @@ def replay(trace):
     for sp in trace["spans"]:
         service = trace["processes"][sp["processID"]]["serviceName"]
         tags = {t["key"]: t["value"] for t in sp.get("tags", [])}
-        parent = next((r["spanID"] for r in sp.get("references", []) if r["refType"] == "CHILD_OF"), "")
+        refs = sp.get("references", [])
+        # Jaeger reports a Kafka consumer's parent as FOLLOWS_FROM; it is still the parent.
+        parent = next((r["spanID"] for r in refs if r["refType"] == "CHILD_OF"),
+                      refs[0]["spanID"] if refs else "")
         status = {}
         if tags.get("otel.status_code") == "ERROR" or tags.get("error") is True:
             status = {"code": 2, "message": tags.get("otel.status_description", "")}
