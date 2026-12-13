@@ -50,7 +50,7 @@ jobs:
           done
           ./scripts/show_audit.sh
           docker compose exec -T kafka kafka-console-consumer.sh --bootstrap-server kafka:9092 \
-              --topic route.retry --from-beginning --timeout-ms 5000 2>/dev/null || true
+              --topic orders.notes.retry --from-beginning --timeout-ms 5000 2>/dev/null || true
       - name: Router and Orders logs
         if: always()
         working-directory: ch05/companion/build
