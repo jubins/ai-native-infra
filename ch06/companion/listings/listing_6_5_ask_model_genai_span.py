@@ -11,14 +11,16 @@ from build_helpers import MODEL_NAME, PROVIDER, call_inside_envelope, caller_nam
 tracer = trace.get_tracer("listing-6-5")
 
 
-def ask_model(prompt, schema, timeout_s, fallback, min_confidence=0.0, component=None):
+def ask_model(prompt, schema, timeout_s, fallback, min_confidence=0.0,
+              domain_check=None, retries=1, component=None):
     component = component or caller_name()
     with tracer.start_as_current_span(f"chat {MODEL_NAME}", kind=SpanKind.CLIENT) as span:  #A
         span.set_attribute("gen_ai.operation.name", "chat")
         span.set_attribute("gen_ai.provider.name", PROVIDER)
         span.set_attribute("gen_ai.request.model", MODEL_NAME)
         result = call_inside_envelope(prompt, schema, timeout_s,
-                                      fallback, min_confidence)
+                                      fallback, min_confidence,
+                                      domain_check, retries)
         span.set_attribute("gen_ai.usage.input_tokens", result.input_tokens)
         span.set_attribute("gen_ai.usage.output_tokens", result.output_tokens)
         span.set_attribute("app.answer_source", result.source)            #B
