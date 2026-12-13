@@ -119,3 +119,17 @@ def test_gateway_code_never_imports_the_model_client():
                           "import sys, gateway.main; print('common.model' in sys.modules)"],
                          cwd=os.path.join(BUILD, "app"), capture_output=True, text=True)
     assert out.stdout.strip() == "False", out.stderr
+
+
+def test_contract_version_and_deprecation_headers_pass_through(monkeypatch):
+    from gateway import main
+
+    def upstream(request):
+        return httpx.Response(200, json={}, headers={"X-Contract-Version": "1",
+                                                     "Sunset": "Mon, 01 Feb 2027 00:00:00 GMT",
+                                                     "Set-Cookie": "x=1"})
+    monkeypatch.setattr(main, "client",
+                        httpx.AsyncClient(transport=httpx.MockTransport(upstream)))
+    resp = run(main.forward(Message(method="GET", path="/catalog/openapi.json"), "catalog"))
+    keys = {k.lower() for k in resp.headers}
+    assert {"x-contract-version", "sunset"} <= keys and "set-cookie" not in keys

@@ -23,6 +23,11 @@ from contracts.errors import error_response
 from . import recorder, stats
 from .handler import handle
 
+# Upstream headers a caller needs: deprecation signals (Listing 3.7), replay
+# markers (Listing 3.9) and the contract version an agent caches by (Listing 3.8).
+PASSED_HEADERS = ("deprecation", "sunset", "link", "idempotent-replay", "retry-after",
+                  "x-contract-version")
+
 client = httpx.AsyncClient(timeout=httpx.Timeout(config.UPSTREAM_TIMEOUT_S, connect=2.0),
                            limits=httpx.Limits(max_connections=500))
 
@@ -94,8 +99,7 @@ async def forward(request, service):
     except ValueError:
         body = None
     headers = {k: v for k, v in upstream.headers.items()
-               if k.lower() in ("deprecation", "sunset", "link", "idempotent-replay",
-                                "retry-after")}
+               if k.lower() in PASSED_HEADERS}
     return Message(status=upstream.status_code, body=body, raw=upstream.content,
                    headers=headers)
 
