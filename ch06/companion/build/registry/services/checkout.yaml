@@ -1,0 +1,8 @@
+id: checkout
+kind: service
+owner: checkout
+description: >
+  Takes payment and publishes one confirmation per order to orders.confirmed.
+does_not: >
+  Does not start orders and does not read order status.
+calls: [kafka]

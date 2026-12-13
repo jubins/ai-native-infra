@@ -7,6 +7,7 @@ Companion code for *AI-Native Infrastructure* by Jubin Soni, published by Mannin
 [![ch03_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml)
 [![ch04_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch04.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch04.yml)
 [![ch05_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch05.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch05.yml)
+[![ch06_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch06.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch06.yml)
 [![appendix_a_build](https://github.com/jubins/ai-native-infra/actions/workflows/appendix_a.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/appendix_a.yml)
 [![License](https://img.shields.io/badge/license-Manning%20Publications-blue)](LICENSE)
 
@@ -22,6 +23,7 @@ Companion code for *AI-Native Infrastructure* by Jubin Soni, published by Mannin
   - [Chapter 3 — API Design and Contract Evolution](#chapter-3--api-design-and-contract-evolution)
   - [Chapter 4 — Semantic Service Discovery and Routing with MCP and A2A](#chapter-4--semantic-service-discovery-and-routing-with-mcp-and-a2a)
   - [Chapter 5 — Event-Driven Architecture](#chapter-5--event-driven-architecture)
+  - [Chapter 6 — Observability and AIOps](#chapter-6--observability-and-aiops)
   - [Appendix A — Shared Setup](#appendix-a--shared-setup)
 - [License](#license)
 
@@ -44,8 +46,8 @@ All chapters are covered by CI smoke tests that run on every pull request.
 ## Prerequisites
 
 - Python 3.10+
-- Docker and Docker Compose (chapters 1 to 5)
-- A model API key: chapters 1 to 5 read `MODEL_API_KEY` (Claude by default, OpenAI supported), and chapters 2 to 5 also read `EMBEDDING_API_KEY` (Voyage AI by default); appendix A reads a [Gemini API key](https://aistudio.google.com). Chapters 1 to 5 run their smoke tests without keys.
+- Docker and Docker Compose (chapters 1 to 6)
+- A model API key: chapters 1 to 6 read `MODEL_API_KEY` (Claude by default, OpenAI supported), and chapters 2 to 6 also read `EMBEDDING_API_KEY` (Voyage AI by default); appendix A reads a [Gemini API key](https://aistudio.google.com). Chapters 1 to 6 run their smoke tests without keys.
 - `curl` (chapter 3 commands; pre-installed on macOS)
 
 ---
@@ -136,6 +138,21 @@ docker compose up -d --build
 ```
 
 See [ch05/README.md](ch05/README.md) for the full listing index and the keyless smoke tests.
+
+### Chapter 6 — Observability and AIOps
+
+> Keeps Prometheus, Alertmanager and Jaeger in their traditional jobs and adds an investigation agent: error lines grouped by trace and then by meaning, a bounded loop over read-only tools, an incident candidate whose severity floor and owners come from rules and the registry, and a replay request that the Orders replay job decides on. Also `/ops/query` for plain-language questions with checked queries, and a GenAI span and usage row for every model call.
+
+```bash
+cd ch06/companion/build
+cp .env.example .env        # set MODEL_API_KEY and EMBEDDING_API_KEY
+docker compose up -d --build
+./scripts/exhaust_orders_pool.sh
+./scripts/send_order_confirmed.sh 5521 --shipping-tier standard
+./scripts/show_incident_candidates.sh
+```
+
+See [ch06/README.md](ch06/README.md) for the full listing index and the keyless smoke tests.
 
 ---
 

@@ -1,0 +1,23 @@
+# Listing 6.5 ask_model with a GenAI span and a usage row
+# Pseudocode from chapter 6. The runnable version lives in ../build/.
+
+def ask_model(prompt, schema, timeout, fallback, min_confidence = 0.0,
+              component = caller_name()):
+    with tracer.span(f"chat {MODEL_NAME}", kind = CLIENT) as span:      #A
+        span.set("gen_ai.operation.name", "chat")
+        span.set("gen_ai.provider.name", PROVIDER)
+        span.set("gen_ai.request.model", MODEL_NAME)
+        result = call_inside_envelope(prompt, schema, timeout,
+                                      fallback, min_confidence)
+        span.set("gen_ai.usage.input_tokens", result.input_tokens)
+        span.set("gen_ai.usage.output_tokens", result.output_tokens)
+        span.set("app.answer_source", result.source)                    #B
+        if result.error:
+            span.set("error.type", result.error.type)
+        db.insert("model_usage", component, MODEL_NAME, result.tokens,
+                  result.latency_ms, result.source, result.reason)      #C
+        return result
+
+# #A Span and attribute names follow the GenAI conventions. Any OpenTelemetry backend can read them.
+# #B Model or fallback. No convention covers this field yet, and alerts on agent health depend on it.
+# #C One row per call, written even when the call falls back. Token totals per component come from this table.

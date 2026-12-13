@@ -1,0 +1,9 @@
+id: fulfillment-agent
+kind: agent
+owner: fulfillment
+description: >
+  Reads confirmed orders and checks each one with the get_order tool on Orders,
+  publishing fulfillment.failed when it cannot.
+does_not: >
+  Does not change orders and does not retry an order.
+calls: [orders]

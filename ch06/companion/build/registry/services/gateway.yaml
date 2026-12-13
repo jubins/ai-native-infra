@@ -1,0 +1,9 @@
+id: gateway
+kind: service
+owner: platform
+description: >
+  The semantic gateway. Routes customer requests to services and records each
+  choice; /orders/* requests go to the Orders service.
+does_not: >
+  Does not store orders and does not retry a failed upstream call.
+calls: [orders]
