@@ -80,6 +80,18 @@ groups from traces and signatures only, no reprocess request is published, and
 `results/measured_run.txt`. The `ch06_measured_run` workflow runs it with the
 repository secrets on a push whose commit message contains `[measure]`.
 
+## Screenshots from the measured run
+
+Taken by `build/scripts/screenshots.py` at the end of `measured_run.sh`, from the
+run whose numbers appear in section 6.7.4.
+
+| Screenshot | What it shows | Chapter |
+| ---------- | ------------- | ------- |
+| [Order 5521 in Jaeger](companion/screenshots/jaeger_order_5521.png) | One trace from Checkout's publish through Orders and the fulfillment agent, the 503 from the exhausted pool, then the replayed confirmation succeeding | Figure 6.4 |
+| [The investigation in Jaeger](companion/screenshots/jaeger_investigation.png) | The agent's steps: chat spans, the tool each step chose, the model call inside `ask_telemetry`, and the replay job's span | Figure 6.10 |
+| [Burn rate and pool usage in Prometheus](companion/screenshots/prometheus_burn_rate.png) | `burn_rate:orders_requests:5m` passing 150 while `orders_pool_in_use` sits at 20 | Section 6.7.4 |
+| [Firing alerts in Alertmanager](companion/screenshots/alertmanager_alerts.png) | Both burn-rate alerts routed to `alerts-firing` and `orders-oncall` | Section 6.7.4 |
+
 ## Tests
 
 ```bash
