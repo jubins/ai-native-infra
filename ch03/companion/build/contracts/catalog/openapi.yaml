@@ -1,0 +1,95 @@
+# Catalog service contract (section 3.6.2). Listing 3.11 is the abridged form of
+# the search_catalog operation in this file.
+#
+# This is the source file the catalog team owns. Agent-facing text is added by
+# an overlay that the contract job drafts and a person approves; the merge
+# step never lets the overlay change a type, a required flag or a path.
+openapi: 3.1.0
+info:
+  title: catalog
+  version: 1.0.0
+  description: >
+    Product data and search for the shop. Does NOT handle carts, payments or
+    orders; those belong to the checkout and orders services.
+paths:
+  /catalog/search:
+    get:
+      operationId: search_catalog
+      description: >
+        Finds products matching a shopper's words. Use it for
+        browsing and product questions. Does NOT check stock or
+        price a cart. Use get_product for live stock.
+      parameters:
+        - { name: q, in: query, required: true,
+            schema: { type: string, minLength: 2, maxLength: 200 } }
+      responses:
+        "200":
+          description: Matching products, best match first, with the decision block.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SearchResult" } } }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /catalog/products/{product_id}:
+    get:
+      operationId: get_product
+      description: >
+        Returns one product with its current price and live stock count. Use it
+        before telling a shopper an item is available. Does NOT search; use
+        search_catalog to find product ids from a shopper's words.
+      parameters:
+        - { name: product_id, in: path, required: true,
+            schema: { type: string, pattern: "^p_[0-9]{3}$" } }
+      responses:
+        "200":
+          description: The product.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Product" } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+components:
+  schemas:
+    SearchResult:
+      type: object
+      required: [results, decision]
+      properties:
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/SearchHit" }
+        decision:
+          type: object
+          required: [strategy, confidence, fallback_used]
+          properties:
+            strategy:      { enum: [semantic, keyword] }
+            confidence:    { type: [number, "null"] }
+            fallback_used: { type: boolean }
+    SearchHit:
+      type: object
+      required: [id, name, summary, score]
+      properties:
+        id:      { type: string }
+        name:    { type: string }
+        summary: { type: string }
+        score:   { type: [number, "null"] }
+    Product:
+      type: object
+      required: [id, name, description, price_cents, stock]
+      properties:
+        id:          { type: string }
+        name:        { type: string }
+        description: { type: string }
+        price_cents: { type: integer, minimum: 0 }
+        stock:       { type: integer, minimum: 0 }
+    Error:
+      type: object
+      required: [error_code, type, message, retryable]
+      properties:
+        error_code:     { type: string }
+        type:           { enum: [validation_error, auth_error, rate_limit, server_error] }
+        message:        { type: string }
+        field:          { type: string }
+        hint:           { type: string }
+        retryable:      { type: boolean }
+        retry_after_ms: { type: integer, minimum: 0 }
+  responses:
+    Error:
+      description: The shared error format. The type field picks the recovery action.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }

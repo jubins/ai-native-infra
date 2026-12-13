@@ -1,0 +1,13 @@
+# Listing 3.4 An overlay that adds agent-facing text to the orders contract
+overlay: 1.0.0
+info: { title: orders agent descriptions, version: "1.4.0" }
+actions:
+  - target: "$.paths['/orders'].get"
+    update:
+      description: >
+        Lists one customer's orders, newest first. Use it to answer
+        questions about order state or delivery. Does NOT create,
+        change or cancel orders.
+  - target: "$.paths['/orders'].get.parameters[?(@.name=='limit')]"
+    update:
+      description: "Maximum orders to return. 1 to 50. Default 10."
