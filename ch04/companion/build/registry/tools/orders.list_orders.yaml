@@ -1,0 +1,7 @@
+id:          tool:orders.list_orders
+kind:        tool
+targets:     [orders.list_orders]
+owner:       orders
+description: Recent orders for one customer, newest first.
+does_not:    Does NOT return payment details.
+examples:    ["my recent orders", "list my orders"]

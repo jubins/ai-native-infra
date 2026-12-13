@@ -1,0 +1,7 @@
+id:          tool:catalog.get_product
+kind:        tool
+targets:     [catalog.get_product]
+owner:       catalog
+description: Name, description and price of one product. Does NOT show stock or delivery dates.
+does_not:    Does NOT show stock or delivery dates.
+examples:    ["details for product p-100"]

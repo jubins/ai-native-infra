@@ -1,0 +1,7 @@
+id:          tool:checkout.list_charges
+kind:        tool
+targets:     [checkout.list_charges]
+owner:       checkout
+description: Payment charges and refunds recorded for one order, oldest first. Does NOT issue refunds, take payments or change a cart.
+does_not:    Does NOT issue refunds, take payments or change a cart.
+examples:    ["charges on order 1234", "was I refunded"]

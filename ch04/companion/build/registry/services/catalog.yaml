@@ -1,0 +1,10 @@
+# registry/services/catalog.yaml, reviewed like code.
+id:          service:catalog
+kind:        service
+targets:     [catalog.search_catalog]
+owner:       catalog
+description: Product catalog. Finds products by name or description and gives
+             their prices.
+does_not:    Does NOT show order status, stock levels or delivery dates.
+examples:    ["do you sell trail running shoes", "find a waterproof jacket",
+              "how much is the insulated water bottle"]

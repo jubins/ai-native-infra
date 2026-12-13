@@ -1,0 +1,9 @@
+# The reviewed description of the get_order tool. It must match the server's
+# tools/list text; the refresher and the gateway alert when it drifts (section 4.5.5).
+id:          tool:orders.get_order
+kind:        tool
+targets:     [orders.get_order]
+owner:       orders
+description: Status, items and totals for one order. Does NOT return payment details. Use list_charges on the checkout server for charges and refunds.
+does_not:    Does NOT return payment details.
+examples:    ["get order 1234", "status of my order"]

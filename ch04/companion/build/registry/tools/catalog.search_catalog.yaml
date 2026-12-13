@@ -1,0 +1,7 @@
+id:          tool:catalog.search_catalog
+kind:        tool
+targets:     [catalog.search_catalog]
+owner:       catalog
+description: Search products by name or description. Does NOT show stock, prices for a customer's past orders, or order status.
+does_not:    Does NOT show stock, prices for a customer's past orders, or order status.
+examples:    ["search for rain jackets", "find water bottles"]

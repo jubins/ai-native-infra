@@ -1,0 +1,31 @@
+name: ch04_build
+
+on:
+  pull_request:
+    paths:
+      - "ch04/**"
+      - ".github/workflows/ch04.yml"
+
+jobs:
+  unit:
+    name: Gateway, refresher and MCP unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r ch04/companion/build/app/requirements.txt pytest
+      - name: Test
+        working-directory: ch04/companion/build
+        run: EMBEDDING_PROVIDER=fake MODEL_PROVIDER=fake python -m pytest tests -q
+
+  smoke:
+    name: Semantic gateway smoke tests (no API keys)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run smoke tests
+        working-directory: ch04/companion/build
+        run: bash ci_smoke.sh

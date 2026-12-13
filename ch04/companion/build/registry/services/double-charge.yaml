@@ -1,0 +1,14 @@
+# registry/services/double-charge.yaml, reviewed like code.
+# A joint entry: more than one target, so one decision reaches both Orders
+# and Checkout (Listing 4.6, #B). It is part of the reviewed registry so the
+# first published table routes the double-charge question; the refresher's
+# model can propose more joint entries like it (Listing 4.2, #A).
+id:          service:double-charge
+kind:        service
+targets:     [orders.get_order, checkout.list_charges]
+owner:       checkout
+description: A customer was charged twice, or charged an unexpected amount, for
+             an order. Needs the order record and its payment charges together.
+does_not:    Does NOT issue refunds or cancel orders.
+examples:    ["why was I charged twice for my order", "I see two payments for one order",
+              "double charge on order 5521", "I was billed twice"]
