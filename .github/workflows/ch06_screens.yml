@@ -1,0 +1,31 @@
+name: ch06_screenshots
+
+# Re-renders the chapter's Jaeger figures from the saved trace JSON.
+# No API keys and no model calls. Runs on demand, or on a push to a ch06
+# branch whose commit message contains [screens].
+on:
+  workflow_dispatch:
+  push:
+    branches: ["j-ch06-**"]
+    paths: ["ch06/companion/screenshots/**", "ch06/companion/build/scripts/screens_from_traces.py",
+            ".github/workflows/ch06_screens.yml"]
+
+jobs:
+  screens:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[screens]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Jaeger
+        run: |
+          docker run -d --name jaeger -p 16686:16686 -p 4318:4318 jaegertracing/jaeger:2.22.0
+          for i in $(seq 1 30); do curl -sf localhost:16686/ >/dev/null && break; sleep 2; done
+      - name: Render
+        working-directory: ch06/companion/build
+        run: |
+          pip install -q playwright
+          python -m playwright install --with-deps chromium >/dev/null
+          python scripts/screens_from_traces.py
+          for f in results/screens/*; do
+            echo "BEGIN-FILE $(basename "$f")"; base64 "$f"; echo "END-FILE"
+          done

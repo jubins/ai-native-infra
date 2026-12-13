@@ -44,8 +44,8 @@ jobs:
           python -m playwright install --with-deps chromium >/dev/null
           python scripts/screenshots.py
           # Also print the images into the log, for readers who cannot download artifacts.
-          for f in results/screens/*.png; do
-            echo "BEGIN-PNG $(basename "$f")"; base64 "$f"; echo "END-PNG"
+          for f in results/screens/*.png results/screens/*.json; do
+            echo "BEGIN-FILE $(basename "$f")"; base64 "$f"; echo "END-FILE"
           done
       - name: Fallback check (invalid model key)
         working-directory: ch06/companion/build

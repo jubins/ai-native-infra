@@ -82,8 +82,12 @@ repository secrets on a push whose commit message contains `[measure]`.
 
 ## Screenshots from the measured run
 
-Taken by `build/scripts/screenshots.py` at the end of `measured_run.sh`, from the
-run whose numbers appear in section 6.7.4.
+Taken at the end of `measured_run.sh`, from the run whose numbers appear in section 6.7.4,
+in a 700-pixel browser window rendered at 300 dpi, so the UI text prints at about 7 pt.
+The Jaeger traces are saved in `companion/screenshots/traces/`; the `ch06_screenshots`
+workflow re-renders figures 6.4 and 6.10 from them without running the stack.
+`companion/screenshots/figures/` holds the book versions: a clean PNG, a PNG with the
+A/B/C annotations beside the image, and an SVG whose annotations are editable text.
 
 | Screenshot | What it shows | Chapter |
 | ---------- | ------------- | ------- |
@@ -101,12 +105,16 @@ make smoke    # the stack with no keys: every model call falls back
 
 ## Listings
 
+Each listing is the chapter's code as a Python file that compiles on its own; the
+names it uses come from `build_helpers.py`, which points to the module in `build/app/`
+that implements each one.
+
 | Listing | File |
 | ------- | ---- |
-| 6.1 Grouping error lines by trace, then by meaning | `companion/listings/listing_6_1_correlate.txt` |
-| 6.2 A proposed alert rule and the backtest it must pass | `companion/listings/listing_6_2_alert_rule_backtest.txt` |
-| 6.3 The investigation loop | `companion/listings/listing_6_3_investigate.txt` |
-| 6.4 ask_telemetry: a drafted query, checked before it runs | `companion/listings/listing_6_4_ask_telemetry.txt` |
-| 6.5 ask_model with a GenAI span and a usage row | `companion/listings/listing_6_5_ask_model_genai_span.txt` |
-| 6.6 The Orders replay job | `companion/listings/listing_6_6_orders_replay_job.txt` |
+| 6.1 Grouping error lines by trace, then by meaning | `companion/listings/listing_6_1_correlate.py` |
+| 6.2 A proposed alert rule and the backtest it must pass | `companion/listings/listing_6_2_alert_rule_backtest.py` |
+| 6.3 The investigation loop | `companion/listings/listing_6_3_investigate.py` |
+| 6.4 ask_telemetry: a drafted query, checked before it runs | `companion/listings/listing_6_4_ask_telemetry.py` |
+| 6.5 ask_model with a GenAI span and a usage row | `companion/listings/listing_6_5_ask_model_genai_span.py` |
+| 6.6 The Orders replay job | `companion/listings/listing_6_6_orders_replay_job.py` |
 | 6.7 Starting the stack and investigating a failed order | `companion/listings/listing_6_7_run_commands.sh` |
