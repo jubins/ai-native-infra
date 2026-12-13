@@ -79,8 +79,13 @@ echo "    trace $trace: $services"
 [[ "$services" == *checkout* && "$services" == *orders* && "$services" == *fulfillment-agent* ]] \
   && pass "[10] one trace follows order 5521 from Checkout through Kafka to Orders and the agent" \
   || fail "[10] trace for 5521 incomplete: $services"
-curl -s "localhost:16686/api/traces?service=investigation-agent&lookback=15m&limit=20" \
-  | grep -q '"gen_ai.operation.name"' \
+genai=0
+for _ in $(seq 1 30); do
+  curl -s "localhost:16686/api/traces?service=investigation-agent&lookback=15m&limit=20" \
+    | grep -q '"gen_ai.operation.name"' && { genai=1; break; }
+  sleep 2
+done
+[ "$genai" = 1 ] \
   && pass "[11] the agent's model calls appear as GenAI spans in Jaeger" || fail "[11] no GenAI spans"
 
 hr
