@@ -1,6 +1,5 @@
-# Listing 4.4 Agent Card for the fulfillment agent (abridged)
-# Pseudocode from chapter 4, for reading alongside the text.
-# A2A is not part of the chapter 4 build; this listing is for reading only.
+// Listing 4.4 Agent Card for the fulfillment agent (abridged).
+// The chapter 4 build does not include a runnable version.
 
 {
   "name": "fulfillment-agent",
@@ -18,7 +17,11 @@
   "signatures": [ { "protected": "...", "signature": "..." } ]  #D
 }
 
-# #A The description is what the registry embeds. The exclusion keeps returns traffic away from this agent.
-# #B Each interface states its binding and protocol version, so a caller can pick one it supports.
-# #C Skills are the units a caller asks for. The registry stores one vector per skill.
-# #D A JWS signature from the owning team. A caller verifies it before trusting anything else in the card.
+// #A The description is what the registry embeds. The exclusion keeps returns traffic
+//    away from this agent.
+// #B Each interface states its binding and protocol version, so a caller can pick one
+//    it supports.
+// #C Skills are the units a caller asks for. The registry stores one vector per
+//    skill.
+// #D A JSON Web Signature (JWS) from the owning team. A caller verifies it before
+//    trusting anything else in the card.

@@ -98,21 +98,22 @@ say nothing about real routing quality.
 
 ## Listings
 
-Listings 4.1 to 4.5 are pseudocode in the chapter and live in
-`companion/listings/` for reading alongside the text. Listings 4.6 to 4.9 are
-the build.
+Every numbered listing in chapter 4 has a file in `companion/listings/`, for
+reading alongside the text. The Python files compile on their own:
+`build_helpers.py` holds a placeholder for each name they use. The files in
+`companion/build/` are the ones that run.
 
-| Listing | File |
-| ------- | ---- |
-| 4.1 | `listings/listing_4_1_match.txt` (runnable: `build/app/gateway/routing.py`) |
-| 4.2 | `listings/listing_4_2_refresh_route_table.txt` (runnable: `build/app/refresher/main.py`) |
-| 4.3 | `listings/listing_4_3_cached_route.txt` (runnable: `build/app/gateway/routing.py`) |
-| 4.4 | `listings/listing_4_4_agent_card.json.txt` |
-| 4.5 | `listings/listing_4_5_delegate.txt` |
-| 4.6 | `build/db/init.sql` |
-| 4.7 | `build/app/gateway/main.py` |
-| 4.8 | `build/app/mcp_servers/orders.py` |
-| 4.9 | the commands under "Run it" |
+| Listing | File in `companion/listings/` | Runnable version |
+| ------- | ----------------------------- | ---------------- |
+| 4.1 Matching a request against the route table | `listing_4_1_match.py` | `build/app/gateway/routing.py` |
+| 4.2 The refresher job that proposes and publishes the route table | `listing_4_2_refresh_route_table.py` | `build/app/refresher/main.py` |
+| 4.3 A decision cache keyed by caller, normalized text and table version | `listing_4_3_cached_route.py` | `build/app/gateway/routing.py` |
+| 4.4 Agent Card for the fulfillment agent (abridged) | `listing_4_4_agent_card.json` | not in the build |
+| 4.5 Delegating a task and handling every state | `listing_4_5_delegate.py` | not in the build |
+| 4.6 The capability registry and the routing audit table | `listing_4_6_capability_registry.sql` | `build/db/init.sql` |
+| 4.7 The /agent/query handler in the gateway | `listing_4_7_agent_query_handler.py` | `build/app/gateway/main.py` |
+| 4.8 The orders MCP server | `listing_4_8_orders_mcp_server.py` | `build/app/mcp_servers/orders.py` |
+| 4.9 Starting the build and sending a text request | `listing_4_9_run_commands.sh` | `build/scripts/ask.sh` |
 
 ## Dev-stack limits
 
