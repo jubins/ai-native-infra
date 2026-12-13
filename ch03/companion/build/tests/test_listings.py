@@ -14,12 +14,13 @@ def listing(prefix):
 
 
 def test_every_listing_has_a_reading_copy():
-    nums = sorted(int(re.match(r"listing_3_(\d+)_", f).group(1)) for f in os.listdir(LISTINGS))
-    assert nums == list(range(1, 13))
+    matches = (re.match(r"listing_3_(\d+)_", f) for f in os.listdir(LISTINGS))
+    nums = sorted(int(m.group(1)) for m in matches if m)
+    assert nums == list(range(1, 14))
 
 
-def test_listing_3_11_matches_the_catalog_contract(catalog_spec):
-    code = "\n".join(l for l in listing("listing_3_11_").splitlines() if not l.startswith("#"))
+def test_listing_3_12_matches_the_catalog_contract(catalog_spec):
+    code = "\n".join(l for l in listing("listing_3_12_").splitlines() if not l.startswith("#"))
     code = re.sub(r"\s+#[A-Z]\s*$", "", code, flags=re.M)
     abridged = yaml.safe_load(code)
     op = abridged["paths"]["/catalog/search"]["get"]

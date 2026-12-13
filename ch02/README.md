@@ -94,25 +94,26 @@ before trusting the 0.6 confidence floor on a new model (section 2.7.1).
 
 ## Listings
 
-Listings 2.1 to 2.6, 2.8 and 2.12 are pseudocode in the chapter and live in
-`companion/listings/` for reading alongside the text. The others are files of
-the build.
+Every numbered listing in chapter 2 has a file in `companion/listings/`, for
+reading alongside the text. The Python files compile on their own:
+`build_helpers.py` holds a placeholder for each name they use. The files in
+`companion/build/` are the ones that run.
 
-| Listing | File |
-| ------- | ---- |
-| 2.1 | `listings/listing_2_1_message_classification.txt` |
-| 2.2 | `listings/listing_2_2_create_pr_skill.txt` |
-| 2.3 | `listings/listing_2_3_pre_pr_hook.txt` |
-| 2.4 | `listings/listing_2_4_main_agent_subagent.txt` (runnable loop: `build/triage/agent.py`) |
-| 2.5 | `listings/listing_2_5_ask_model.txt` (runnable: `build/triage/envelope.py`) |
-| 2.6 | `listings/listing_2_6_normalize_token_budget.txt` (runnable: `build/triage/normalize.py`) |
-| 2.7 | `build/init.sql` |
-| 2.8 | `listings/listing_2_8_retrieval_triage.txt` (its pieces: `build/triage/tools.py`, `rules.py`) |
-| 2.9 | `build/.env.example` |
-| 2.10 | `build/compose.yaml` (`postgres` and `triage`) |
-| 2.11 | `build/triage/skills/pool-exhaustion/SKILL.md` |
-| 2.12 | `listings/listing_2_12_triage_worker.txt` (runnable: `build/triage/worker.py`) |
-| 2.13 | the commands under "Run it"; `build/scripts/exhaust_orders_pool.sh` |
+| Listing | File in `companion/listings/` | Runnable version |
+| ------- | ----------------------------- | ---------------- |
+| 2.1 Asking for a structured answer | `listing_2_1_message_classification.py` | not in the build |
+| 2.2 skills/create-pr/SKILL.md | `listing_2_2_create_pr_skill.md` | not in the build |
+| 2.3 A hook that runs checks before any PR is opened | `listing_2_3_pre_pr_hook.yaml` | not in the build |
+| 2.4 A main agent that hands test runs to a subagent | `listing_2_4_main_agent_subagent.py` | `build/triage/agent.py` |
+| 2.5 ask_model: a model call inside the safety envelope | `listing_2_5_ask_model.py` | `build/triage/envelope.py` |
+| 2.6 Normalizing the log line and fitting the prompt to a token budget | `listing_2_6_normalize_token_budget.py` | `build/triage/normalize.py` |
+| 2.7 An incidents table with a vector column | `listing_2_7_incidents_table.sql` | `build/init.sql` |
+| 2.8 Retrieval feeding the triage prompt | `listing_2_8_retrieval_triage.py` | `build/triage/tools.py`, `rules.py` |
+| 2.9 Model configuration in .env | `listing_2_9_model_config.env` | `build/.env.example` |
+| 2.10 Compose entries for Postgres and the triage worker | `listing_2_10_compose_entries.yaml` | `build/compose.yaml` |
+| 2.11 skills/pool-exhaustion/SKILL.md | `listing_2_11_pool_exhaustion_skill.md` | `build/triage/skills/pool-exhaustion/SKILL.md` |
+| 2.12 The triage worker | `listing_2_12_triage_worker.py` | `build/triage/worker.py` |
+| 2.13 Starting the platform and triggering a pool exhaustion | `listing_2_13_run_commands.sh` | `build/scripts/exhaust_orders_pool.sh` |
 
 ## Dev-stack limits
 

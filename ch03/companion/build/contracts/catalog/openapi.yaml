@@ -1,4 +1,4 @@
-# Catalog service contract (section 3.6.2). Listing 3.11 is the abridged form of
+# Catalog service contract (section 3.6.2). Listing 3.12 is the abridged form of
 # the search_catalog operation in this file.
 #
 # This is the source file the catalog team owns. Agent-facing text is added by

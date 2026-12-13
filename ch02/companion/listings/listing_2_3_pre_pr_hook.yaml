@@ -1,0 +1,12 @@
+# Listing 2.3 A hook that runs checks before any PR is opened.
+# The chapter 2 build does not include a runnable version.
+
+hooks:
+  PreToolUse:                                                #A
+    - match: tool == "bash" and command starts_with "gh pr create"
+      run: scripts/pre_pr_checks.sh   # make format, lint, test; exit 2 on failure  #B
+
+# #A The event fires before any tool runs. The match narrows it to the one command
+#    that opens a PR.
+# #B Exit status 2 blocks the command and sends the script's error
+#    output back to the model.

@@ -38,7 +38,7 @@ REPLAY_DAYS = _int("REPLAY_DAYS", 7)                          # "days = 7"
 REPLAY_TARGET_URL = os.getenv("REPLAY_TARGET_URL", "")        # empty: the service URL in ROUTES
 REVIEW_UI_URL = os.getenv("REVIEW_UI_URL", "http://localhost:8090")
 
-# Catalog search (section 3.3.4, Listing 3.11).
+# Catalog search (section 3.3.4, Listing 3.12).
 SEARCH_EMBED_TIMEOUT_MS = _int("SEARCH_EMBED_TIMEOUT_MS", 300)
 SEARCH_LIMIT = _int("SEARCH_LIMIT", 5)
 

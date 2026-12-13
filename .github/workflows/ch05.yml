@@ -17,6 +17,8 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: pip install -r ch05/companion/build/app/requirements.txt pytest
+      - name: Listings compile
+        run: python -m py_compile ch05/companion/listings/*.py
       - name: Test
         working-directory: ch05/companion/build
         run: EMBEDDING_PROVIDER=fake python -m pytest tests -q

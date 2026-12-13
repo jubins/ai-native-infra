@@ -1,0 +1,26 @@
+# Listing 3.3 The same orders parameter written loosely and as a semantic contract.
+# The semantic version of this parameter is used by the unit tests, in
+# ../build/tests/fixtures/orders_openapi.yaml.
+
+# Loose: enough for a developer who can ask the orders team
+- name: status
+  in: query
+  schema: { type: string }
+# Semantic: enough for a reader with no one to ask
+- name: status
+  in: query
+  description: >                                                #A
+    Filters orders by fulfilment state. Use it to list orders a
+    customer is waiting for. Does NOT reflect payment state. Use
+    list_charges on the checkout service for charges and refunds.
+  schema:
+    type: string
+    enum: [PENDING, CONFIRMED, SHIPPED, DELIVERED, CANCELLED]   #B
+  examples:
+    waiting: { value: SHIPPED }                                 #C
+
+# #A The description answers what, when and what-not. The last sentence names the
+#    operation to use instead.
+# #B The enum lists every valid value, in the exact case the service accepts.
+# #C The example uses a real value. A placeholder such as "string" teaches the agent
+#    nothing.

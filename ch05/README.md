@@ -94,17 +94,19 @@ deterministic, and its scores say nothing about real routing quality.
 
 ## Standalone listings
 
-Listings 5.1 to 5.3 are pseudocode in the chapter; reading copies live in
-`companion/listings/`. Listings 5.4 to 5.6 are the build.
+Every numbered listing in chapter 5 has a file in `companion/listings/`, for
+reading alongside the text. The Python files compile on their own:
+`build_helpers.py` holds a placeholder for each name they use. The files in
+`companion/build/` are the ones that run.
 
-| Listing | File |
-| ------- | ---- |
-| 5.1 | `listings/listing_5_1_derive_event.txt` (runnable: `build/app/router/routing.py`) |
-| 5.2 | `listings/listing_5_2_fulfillment_agent.txt` (runnable: `build/app/agent/main.py`) |
-| 5.3 | `listings/listing_5_3_set_priority.txt` (runnable: `build/app/router/routing.py`) |
-| 5.4 | `build/registry/event-types/address-correction.yaml`, `build/db/init.sql` |
-| 5.5 | `build/app/router/main.py` |
-| 5.6 | the commands under "Run it" |
+| Listing | File in `companion/listings/` | Runnable version |
+| ------- | ----------------------------- | ---------------- |
+| 5.1 Matching a delivery note to an event type | `listing_5_1_derive_event.py` | `build/app/router/routing.py` |
+| 5.2 An agent that consumes a derived event | `listing_5_2_fulfillment_agent.py` | `build/app/agent/main.py` |
+| 5.3 A priority that a derived event can raise and never lower | `listing_5_3_set_priority.py` | `build/app/router/routing.py` |
+| 5.4 An event-type entry and the audit column | `listing_5_4_event_type_entry.py` | `build/registry/event-types/address-correction.yaml`, `build/db/init.sql` |
+| 5.5 The event router | `listing_5_5_event_router.py` | `build/app/router/main.py` |
+| 5.6 Starting the build and sending a confirmation with a note | `listing_5_6_run_commands.sh` | `build/scripts/send_order_confirmed.sh` |
 
 ## Dev-stack limits
 

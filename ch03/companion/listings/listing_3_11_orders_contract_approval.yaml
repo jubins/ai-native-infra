@@ -1,0 +1,34 @@
+# Listing 3.11 Approval, reversibility and idempotency declared in the Orders contract.
+# The chapter 3 build does not include a runnable version.
+
+paths:
+  /orders/{id}/cancel:
+    post:
+      operationId: cancel_order
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"        #A
+      x-approval:   { above: 20, per: agent, window: PT1H }     #B
+      x-reversible: { restore_window: P30D }
+  /orders/bulk-cancel:
+    post:
+      operationId: bulk_cancel_orders
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-approval:   { above: 20, per: request }                 #C
+      x-reversible: { restore_window: P30D }                    #D
+      responses:
+        "202": { $ref: "#/components/responses/PendingApproval" }
+components:
+  parameters:
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true,
+                      schema: { type: string, maxLength: 64 } }
+
+# #A Every write declares the key as a required header, so a generated tool definition
+#    cannot leave it out.
+# #B The limit counts cancellations per agent token over one hour. The 21st single
+#    cancel in that hour returns 202 pending_approval, the same as a bulk request.
+# #C Fields that start with x- are OpenAPI extensions. The gateway reads them from the
+#    bundle, and the service enforces the same numbers, so a caller that bypasses the
+#    gateway gains nothing.
+# #D An ISO 8601 duration. The restorable_until value in listing 3.10 is the execution
+#    time plus this window.
