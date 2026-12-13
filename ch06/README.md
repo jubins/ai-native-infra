@@ -82,8 +82,12 @@ repository secrets on a push whose commit message contains `[measure]`.
 
 ## Screenshots from the measured run
 
-Taken by `build/scripts/screenshots.py` at the end of `measured_run.sh`, from the
-run whose numbers appear in section 6.7.4.
+Taken at the end of `measured_run.sh`, from the run whose numbers appear in section 6.7.4,
+in a 700-pixel browser window rendered at 300 dpi, so the UI text prints at about 7 pt.
+The Jaeger traces are saved in `companion/screenshots/traces/`; the `ch06_screenshots`
+workflow re-renders figures 6.4 and 6.10 from them without running the stack.
+`companion/screenshots/figures/` holds the book versions: a clean PNG, a PNG with the
+A/B/C annotations beside the image, and an SVG whose annotations are editable text.
 
 | Screenshot | What it shows | Chapter |
 | ---------- | ------------- | ------- |
