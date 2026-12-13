@@ -18,11 +18,11 @@ from common import config, db, model
 
 log = logging.getLogger("refresher")
 REGISTRY = os.getenv("REGISTRY_DIR", "/registry")
-KINDS = {"consumer", "service", "tool", "skill"}
+KINDS = {"event_type", "service", "tool", "skill"}
 PRIORITIES = {"normal", "urgent"}
 
-PROPOSAL_PROMPT = """You maintain a route table that matches customer delivery notes to
-the consumers that should hear about them. Each entry has a description, a
+PROPOSAL_PROMPT = """You maintain a route table of event types. A router matches each
+customer delivery note against them and, on a match, publishes a derived event. Each entry has a description, a
 Does NOT sentence and example notes.
 
 Entries:
@@ -43,13 +43,12 @@ def load_registry():
     for path in sorted(glob.glob(f"{REGISTRY}/**/*.yaml", recursive=True)):
         with open(path) as f:
             doc = yaml.safe_load(f)
-        calls = doc.get("calls") or {}
         entries.append({
             "id": doc["id"],
             "kind": doc["kind"],
             "targets": doc.get("targets", []),
-            "topics": [calls["topic"]] if calls.get("topic") else [],
-            "priority": calls.get("priority", "normal"),
+            "topics": [doc["topic"]] if doc.get("topic") else [],
+            "priority": doc.get("priority", "normal"),
             "category": doc.get("category", doc["id"].split(":")[-1].replace("-", "_")),
             "description": " ".join(doc["description"].split()),
             "does_not": doc.get("does_not", ""),
@@ -71,9 +70,9 @@ def validate(entries):
             errors.append(f"{e['id']}: unknown kind {e['kind']}")
         if e["priority"] not in PRIORITIES:
             errors.append(f"{e['id']}: unknown priority {e['priority']}")
-        if e["kind"] == "consumer":
-            if not e["topics"] or any(t not in config.ROUTE_TOPICS for t in e["topics"]):
-                errors.append(f"{e['id']}: consumer must call a route topic")
+        if e["kind"] == "event_type":
+            if not e["topics"] or any(t not in config.DERIVED_TOPICS for t in e["topics"]):
+                errors.append(f"{e['id']}: event type must publish to a declared derived topic")
             if not e["does_not"].startswith("Does NOT"):
                 errors.append(f"{e['id']}: missing Does NOT sentence")
     return errors
@@ -95,7 +94,7 @@ def run():
     unrouted = [r["note"] for r in db.query(
         "SELECT DISTINCT o.note FROM unrouted_notes o ORDER BY o.note LIMIT 200")]
     listing = "\n".join(f"- {e['id']}: {e['description']} {e['does_not']}"
-                        f" Examples: {e['examples']}" for e in entries if e["kind"] == "consumer")
+                        f" Examples: {e['examples']}" for e in entries if e["kind"] == "event_type")
     proposal = model.ask_model(                                  # one ask_model call
         PROPOSAL_PROMPT.format(entries=listing,
                                unrouted="\n".join(f"- {n}" for n in unrouted) or "(none yet)"),
@@ -123,7 +122,7 @@ def run():
              e["description"], e["does_not"], db.jsonb(e["examples"]), e["owner"], version))
     db.execute("DELETE FROM unrouted_notes")
     print(json.dumps({"published_version": version, "entries": len(entries),
-                      "consumer_entries": sum(e["kind"] == "consumer" for e in entries),
+                      "event_types": sum(e["kind"] == "event_type" for e in entries),
                       "proposals_for_review": len((proposal or {}).get("proposals", []))}))
 
 

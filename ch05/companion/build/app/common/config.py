@@ -18,14 +18,17 @@ KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "kafka:9092")
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://platform:platform@postgres:5432/platform")
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 
-# Topics (section 5.2.1)
+# Topics. The publisher's topic is read, never written, by the router.
 SOURCE_TOPIC = "orders.confirmed"
 URGENT_TOPIC = "orders.confirmed.urgent"
-RETRY_TOPIC = "route.retry"
-SUPPORT_TOPIC = "route.support"
-ROUTE_TOPICS = ("route.fulfillment", "route.support", "route.returns")
+RETRY_TOPIC = "orders.notes.retry"
+REVIEW_TOPIC = "orders.note_needs_review"          # two close matches, for a person
+DERIVED_TOPICS = ("orders.address_correction_requested", "orders.return_requested",
+                  "orders.billing_issue_reported")
+AGENT_RESULTS_TOPIC = "fulfillment.results"
+AGENT_FAILED_TOPIC = "fulfillment.failed"
 
-# Matching (Listing 5.2). Starting points, tuned later from consumer marks.
+# Matching (Listing 5.1). Starting points, tuned later from consumer marks.
 THRESHOLD = _float("ROUTE_THRESHOLD", 0.60)
 MARGIN = _float("ROUTE_MARGIN", 0.05)
 EMBED_TIMEOUT_MS = _int("EMBED_TIMEOUT_MS", 250)

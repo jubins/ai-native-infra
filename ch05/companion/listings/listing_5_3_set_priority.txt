@@ -1,18 +1,17 @@
-# Listing 5.3 Priority as the higher of a rule and a hint
+# Listing 5.3 A priority that a derived event can raise and never lower
 # Pseudocode from chapter 5. The runnable version lives in ../build/.
 
-def set_priority(event, decision):
-    rule = "urgent" if event.shipping_tier == "express" else "normal"  #A
-    hint = decision.priority if decision.kind == "route" else "normal"
-    if urgent_share(last = 1 min) > 0.10:
-        hint = "normal"                                                #B
-    level = max(rule, hint, key = RANK)
+def set_priority(event, derived):
+    rule = "urgent" if event.shipping_tier == "express" else "normal"
+    hint = derived.priority if derived else "normal"
+    if urgent_share(last = 1 min, min_events = 20) > 0.10:             #A
+        hint = "normal"
+    level = max(rule, hint)                                           #B
     if level == "urgent":
         producer.send("orders.confirmed.urgent", key = event.order_id,
-                      value = event, headers = {"source": event.position}) #C
-    return level, reason(rule, hint)                                   #D
+                      value = event)                                  #C
+    return level
 
-# #A The rule needs no note and no model. It encodes what the express tier already promises.
-# #B The cap applies to hints alone. An express order is urgent even when the lane is busy.
-# #C The copy keeps order_id as its key. Urgent work for one order stays in one partition of the lane.
-# #D The reason travels with the notification and into the audit row. A reviewer sees which side raised the level.
+# #A If more than one order in ten is being raised, hints stop counting. A badly written event type cannot fill the urgent lane.
+# #B The rule sets the floor. A hint can only lift a normal order.
+# #C A copy, not a move. The original stays on its topic and in its place.

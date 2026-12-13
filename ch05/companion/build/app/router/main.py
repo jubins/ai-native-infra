@@ -1,7 +1,8 @@
-"""The event router: Listing 5.7.
+"""The event router: Listing 5.5.
 
-One consumer loop in its own group on orders.confirmed. It writes the audit
-row before it sends anything and commits only after the sends.
+One consumer loop in its own group on orders.confirmed. It publishes derived
+events and never writes to orders.confirmed. It writes the audit row before it
+publishes anything and saves the offset only after publishing.
 """
 import logging
 import signal
@@ -18,7 +19,7 @@ log = logging.getLogger("event-router")
 
 
 class ModelWork:
-    """Listing 5.4, #B: model work switches off while router lag is above L1."""
+    """Section 5.5.1: model work switches off while router lag is above L1."""
 
     def __init__(self, consumer, check_every_s=2):
         self.enabled = True
@@ -101,11 +102,11 @@ def run():
         elif model_work is None or model_work.enabled:
             decision = route_event(event, table)
         else:
-            decision = Retry(reason="shed")                                   # 5.7 #A
+            decision = Retry(reason="shed")                                   # 5.5 #A
         level, why = set_priority(event, decision)
         notice = enrich(event, decision, level, why, table and table.version,
-                        prior.lookup_and_count(event.value.get("customer_id")))  # 5.7 #B
-        audit_write(event, decision, level, why, table and table.version)     # 5.7 #C
+                        prior.lookup_and_count(event.value.get("customer_id")))  # 5.4.2
+        audit_write(event, decision, level, why, table and table.version)     # 5.5 #B
         if getattr(decision, "reason", None) == "below_threshold":
             db.execute("INSERT INTO unrouted_notes (note, source) VALUES (%s,%s)",
                        (event.value.get("delivery_note"), event.position))  # refresher input
@@ -116,9 +117,9 @@ def run():
             bus.send(producer, topic, event.value["order_id"], notice)
         if decision.kind == "retry":
             bus.send(producer, config.RETRY_TOPIC, event.value["order_id"],
-                     {"source": event.position, "reason": decision.reason})   # 5.7 #D
+                     {"source": event.position, "reason": decision.reason})   # 5.1 #C
         producer.flush(5)
-        consumer.commit(message=msg, asynchronous=False)                      # 5.7 #E
+        consumer.commit(message=msg, asynchronous=False)                      # 5.5 #C
         log.info("order %s -> %s %s level=%s (%s)", event.value.get("order_id"),
                  decision.kind, decision.topics, level, why)
 

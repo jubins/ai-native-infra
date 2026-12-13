@@ -20,7 +20,7 @@ clean:
 	docker compose down -v
 
 logs:
-	docker compose logs -f --tail=200 event-router route-retry orders
+	docker compose logs -f --tail=200 event-router route-retry orders fulfillment-agent
 
 ps:
 	docker compose ps

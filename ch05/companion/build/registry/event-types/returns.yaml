@@ -1,8 +1,7 @@
-id:          event:returns
-kind:        consumer
-targets:     [returns-agent]
-calls:       {topic: route.returns, priority: normal}
-category:    return_request
+id:          event:return-request
+kind:        event_type
+topic:       orders.return_requested
+priority:    normal
 description: Delivery notes that ask to cancel, return or exchange an
              item from a confirmed order.
 does_not:    Does NOT cover address corrections or payment problems.

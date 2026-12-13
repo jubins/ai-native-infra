@@ -29,9 +29,9 @@ docker compose up -d --build
 ./scripts/refresh_route_table.sh
 
 hr
-[ "$(sql "SELECT count(*) FROM capabilities WHERE kind = 'consumer'")" = "3" ] \
-  && pass "[1] registry published: three consumer entries beside gateway entries" \
-  || fail "[1] consumer entries missing from capabilities"
+[ "$(sql "SELECT count(*) FROM capabilities WHERE kind = 'event_type'")" = "3" ] \
+  && pass "[1] registry published: three event types beside gateway entries" \
+  || fail "[1] event types missing from capabilities"
 
 hr
 ./scripts/send_order_confirmed.sh 5521 --shipping-tier standard \
@@ -40,11 +40,14 @@ wait_for "SELECT count(*) FROM routing_audit WHERE order_id = '5521'" 1 30 \
   && pass "[2] audit row written for order 5521" || fail "[2] no audit row for 5521"
 row=$(sql "SELECT kind || ',' || array_to_string(topics, ' ') || ',' || priority || ',' || coalesce(source,'') FROM routing_audit WHERE order_id = '5521' ORDER BY id DESC LIMIT 1")
 echo "    audit: $row"
-[[ "$row" == "route,route.fulfillment,urgent,orders.confirmed/"* ]] \
-  && pass "[3] note routed to route.fulfillment and raised to urgent, source recorded" \
+[[ "$row" == "route,orders.address_correction_requested,urgent,orders.confirmed/"* ]] \
+  && pass "[3] note derived an address-correction event, raised to urgent, source recorded" \
   || fail "[3] unexpected decision: $row"
-topic route.fulfillment | grep -q '"order_id": "5521"' \
-  && pass "[4] notification on route.fulfillment" || fail "[4] no notification on route.fulfillment"
+topic orders.address_correction_requested | grep -q '"order_id": "5521"' \
+  && pass "[4] derived event on orders.address_correction_requested" || fail "[4] no derived event"
+topic fulfillment.failed | grep -q '"order_id": "5521"' \
+  && pass "[4b] fulfillment agent consumed it and published a result event (no model key: needs_person)" \
+  || fail "[4b] no result event from the fulfillment agent"
 # Which lane starts the order first depends on backlog: on an idle stack the
 # normal lane can reach it before the urgent copy arrives. Either way it starts once.
 wait_for "SELECT count(*) FROM processed_orders WHERE order_id = '5521'" 1 30 \
@@ -77,10 +80,10 @@ wait_for "SELECT count(*) FROM routing_audit WHERE order_id = '5524' AND reason 
   && pass "[9] embedding failure recorded as embedding_unavailable" || fail "[9] fallback not recorded"
 wait_for "SELECT count(*) FROM processed_orders WHERE order_id = '5524'" 1 30 \
   && pass "[10] Orders still processed 5524 with the embedding provider down" || fail "[10] 5524 not processed"
-topic route.retry | grep -q 'orders.confirmed/' \
-  && pass "[11] source position waits on route.retry" || fail "[11] nothing on route.retry"
+topic orders.notes.retry | grep -q 'orders.confirmed/' \
+  && pass "[11] source position waits on orders.notes.retry" || fail "[11] nothing on orders.notes.retry"
 
 hr
 echo "  passed: $PASS"; echo "  failed: $FAIL"
 rm -f .env
-if [ "$FAIL" -ne 0 ]; then docker compose logs --tail=80 event-router orders; exit 1; fi
+if [ "$FAIL" -ne 0 ]; then docker compose logs --tail=80 event-router orders fulfillment-agent; exit 1; fi

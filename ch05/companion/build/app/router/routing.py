@@ -1,4 +1,4 @@
-"""Per-event decisions on the event router: Listings 5.2 and 5.3 and section 5.4.2.
+"""Per-event decisions on the event router: Listings 5.1 and 5.3 and section 5.4.2.
 
 Nothing here can drop, hold past the deadline or reorder a source event.
 Every function returns a decision; the loop in main.py acts on it.
@@ -65,7 +65,7 @@ decision_cache = DecisionCache()
 
 
 def route_event(event, table, *, deadline=None, job="router"):
-    """Listing 5.2: match a delivery note against the route table."""
+    """Listing 5.1: match a delivery note against the event types; derive, never redirect."""
     note = (event.value.get("delivery_note") or "").strip()
     if not note:
         return NoRoute(reason="no_note")
@@ -80,7 +80,7 @@ def route_event(event, table, *, deadline=None, job="router"):
                                retries=config.EMBED_RETRIES, deadline=deadline)
     except model.EmbeddingUnavailable:
         return Retry(reason="embedding_unavailable")
-    best, runner_up = table.nearest(vector, k=2, kind="consumer")
+    best, runner_up = table.nearest(vector, k=2, kind="event_type")
     top_two = [{"id": m.entry.id, "score": round(m.score, 4)}
                for m in (best, runner_up) if m.entry is not None]
     if best.entry is None or best.score < config.THRESHOLD:
@@ -88,9 +88,9 @@ def route_event(event, table, *, deadline=None, job="router"):
                            margin=round(best.score - runner_up.score, 4), candidates=top_two)
     elif best.score - runner_up.score < config.MARGIN:
         decision = Route(
-            topics=[config.SUPPORT_TOPIC], score=round(best.score, 4),
-            margin=round(best.score - runner_up.score, 4), category="ambiguous",
-            targets=["support-assistant"], candidates=top_two,
+            topics=[config.REVIEW_TOPIC], score=round(best.score, 4),
+            margin=round(best.score - runner_up.score, 4), category="needs_review",
+            candidates=top_two,
         )
     else:
         decision = Route(
@@ -144,8 +144,9 @@ def set_priority(event, decision):
 
 
 def enrich(event, decision, level, why, table_version, prior_orders=None):
-    """Section 5.4.2: context goes on the notification, never on the event."""
+    """Section 5.4.2: context goes on the derived event, never on the original."""
     return {
+        "type": getattr(decision, "category", None),
         "source": event.position,
         "order_id": event.value.get("order_id"),
         "customer_id": event.value.get("customer_id"),

@@ -4,7 +4,7 @@
 
 CREATE TABLE capabilities (
     id            TEXT PRIMARY KEY,
-    kind          TEXT NOT NULL CHECK (kind IN ('service','tool','skill','consumer')),
+    kind          TEXT NOT NULL CHECK (kind IN ('service','tool','skill','event_type')),
     targets       TEXT[] NOT NULL DEFAULT '{}',
     calls         JSONB NOT NULL,
     description   TEXT NOT NULL,
@@ -54,11 +54,11 @@ CREATE TABLE unrouted_notes (
     at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE TABLE notification_marks (       -- consumer feedback (section 5.3.2)
+CREATE TABLE derived_event_marks (      -- readers mark derived events useful or not (5.3.2)
     id        BIGSERIAL PRIMARY KEY,
     source    TEXT NOT NULL,
-    consumer  TEXT NOT NULL,
-    relevant  BOOLEAN NOT NULL,
+    reader    TEXT NOT NULL,
+    useful    BOOLEAN NOT NULL,
     at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -79,6 +79,13 @@ CREATE TABLE processed_orders (         -- Orders starts an order once, from eit
     lane       TEXT NOT NULL,
     source     TEXT NOT NULL,
     started_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE agent_handled (           -- the agent's record of work already done
+    order_id   TEXT NOT NULL,
+    source     TEXT NOT NULL,
+    handled_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (order_id, source)
 );
 
 CREATE TABLE model_usage (              -- read by scripts/measure_run.sh

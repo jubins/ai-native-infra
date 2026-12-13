@@ -8,25 +8,34 @@ delivery note against the route table and only ever adds messages.
 
 ## What the build adds
 
+The router never redirects an event or chooses who reads it. It reads the free-text
+`delivery_note` on `orders.confirmed` and, when the note matches a reviewed event type,
+publishes a new, derived event to that type's topic. Agents subscribe to derived topics
+like any other reader.
+
 | Piece | Where | Chapter |
 | ----- | ----- | ------- |
-| Consumer entries in the registry | `build/registry/consumers/*.yaml` | Listing 5.6 |
-| `routing_audit.source` column | `build/db/init.sql` | Listing 5.6 |
-| Matching a note (threshold 0.60, margin 0.05, 250 ms, one retry, 1 s hold cap) | `build/app/router/routing.py` `route_event` | Listing 5.2 |
+| Matching a note to an event type (threshold 0.60, margin 0.05, 250 ms, one retry, 1 s hold cap) | `build/app/router/routing.py` `route_event` | Listing 5.1 |
+| The fulfillment agent: idempotent, reads the order, publishes results | `build/app/agent/main.py` | Listing 5.2 |
 | Priority as the higher of rule and hint, hints capped at 10 percent | `routing.py` `set_priority` | Listing 5.3 |
-| Enrichment on the notification, never on the event | `routing.py` `enrich` | Section 5.4.2 |
-| The event router loop (audit before send, commit after) | `build/app/router/main.py` | Listing 5.7 |
-| Second pass over `route.retry` | `build/app/router/retry.py` | Section 5.3.1 |
-| Orders with an urgent lane, dedupe on `order_id`, pause cap | `build/app/orders/main.py` | Listing 5.4 |
-| Refresher job (one `ask_model` call, one embedding call per entry) | `build/app/refresher/main.py` | Sections 5.3.2, 5.6.2 |
+| Context on the derived event, never on the original | `routing.py` `enrich` | Section 5.4.2 |
+| Event-type entries in the registry, and `routing_audit.source` | `build/registry/event-types/*.yaml`, `build/db/init.sql` | Listing 5.4 |
+| The event router loop (audit before publish, commit after) | `build/app/router/main.py` | Listing 5.5 |
+| Second pass over `orders.notes.retry` | `build/app/router/retry.py` | Listing 5.1, #C |
+| Orders with an urgent lane and a start-once check | `build/app/orders/main.py` | Section 5.4.1 |
+| Refresher job (one `ask_model` call, one embedding call per entry) | `build/app/refresher/main.py` | Section 5.3.2 |
 
-Unchanged: the `orders` consumer group keeps its subscription on
-`orders.confirmed`. The router has no path that writes to `orders.confirmed`.
+Derived topics: `orders.address_correction_requested`, `orders.return_requested`,
+`orders.billing_issue_reported`, plus `orders.note_needs_review` for two close matches.
+Unchanged: the `orders` consumer group keeps its subscription on `orders.confirmed`, and
+the router has no path that writes to it.
 
 > The semantic gateway's code from chapter 4 is not in this repository yet.
 > This build carries the parts of it the router reuses: the `capabilities`
 > table, the refresher job, the route table and `routing_audit`, with two
-> gateway entries in `registry/gateway/` so the table holds both kinds side by side.
+> gateway entries in `registry/gateway/`. The fulfillment agent reads the order
+> from the source event and Orders' processing record, where the full platform
+> uses the orders MCP server.
 
 ## Run it (section 5.6.4)
 
@@ -42,7 +51,7 @@ docker compose up -d --build
 ./scripts/send_order_confirmed.sh 5521 --shipping-tier standard \
     --note "Wrong flat number on my account, it is 12B."
 docker compose exec kafka kafka-console-consumer.sh \
-    --bootstrap-server kafka:9092 --topic route.fulfillment --from-beginning
+    --bootstrap-server kafka:9092 --topic orders.address_correction_requested --from-beginning
 ```
 
 Then:
@@ -54,14 +63,15 @@ Then:
 
 Calls per run: publishing the first route table costs one `ask_model` call
 plus one embedding call per registry entry (five entries here). After that,
-each test event with an uncached note costs one embedding call, and an event
-with no note costs nothing. The model key is read only by the refresher; the
-router and Orders containers start with it blanked.
+each event with an uncached note costs one embedding call, and an event with
+no note costs nothing. Each address-correction event costs the fulfillment
+agent one `ask_model` call. The router and Orders containers start with the
+model key blanked.
 
 **Fallback check:** set `EMBEDDING_API_KEY` to an invalid value in `.env`, run
 `docker compose up -d --force-recreate event-router`, send another order with
 a note. Orders still processes it, the source position appears on
-`route.retry`, and the audit row gives `embedding_unavailable` as the reason.
+`orders.notes.retry`, and the audit row gives `embedding_unavailable` as the reason.
 
 **One measured run** for the chapter's numbers: `./scripts/measured_run.sh`
 starts a fresh stack, publishes the table, sends three orders and prints the
@@ -81,19 +91,17 @@ deterministic, and its scores say nothing about real routing quality.
 
 ## Standalone listings
 
-Listings 5.1 to 5.5 are pseudocode in the chapter and live in `companion/listings/`
-for reading alongside the text. Listings 5.6 to 5.8 are the build.
+Listings 5.1 to 5.3 are pseudocode in the chapter; reading copies live in
+`companion/listings/`. Listings 5.4 to 5.6 are the build.
 
 | Listing | File |
 | ------- | ---- |
-| 5.1 | `listings/listing_5_1_keyword_router.txt` |
-| 5.2 | `listings/listing_5_2_route_event.txt` (runnable: `build/app/router/routing.py`) |
+| 5.1 | `listings/listing_5_1_derive_event.txt` (runnable: `build/app/router/routing.py`) |
+| 5.2 | `listings/listing_5_2_fulfillment_agent.txt` (runnable: `build/app/agent/main.py`) |
 | 5.3 | `listings/listing_5_3_set_priority.txt` (runnable: `build/app/router/routing.py`) |
-| 5.4 | `listings/listing_5_4_lane_aware_consumer.txt` (runnable, simplified: `build/app/orders/main.py`) |
-| 5.5 | `listings/listing_5_5_pattern_proposer.txt` |
-| 5.6 | `build/registry/consumers/address-correction.yaml`, `build/db/init.sql` |
-| 5.7 | `build/app/router/main.py` |
-| 5.8 | the commands under "Run it" |
+| 5.4 | `build/registry/event-types/address-correction.yaml`, `build/db/init.sql` |
+| 5.5 | `build/app/router/main.py` |
+| 5.6 | the commands under "Run it" |
 
 ## Dev-stack limits
 

@@ -54,13 +54,13 @@ def event(note, tier="standard", order_id="5521"):
 def test_registry_is_valid():
     entries = load_registry_from(REGISTRY)
     assert validate(entries) == []
-    assert {e["kind"] for e in entries} >= {"consumer", "tool", "service"}
+    assert {e["kind"] for e in entries} >= {"event_type", "tool", "service"}
 
 
-def test_validation_rejects_consumer_without_route_topic():
-    bad = [{"id": "event:x", "kind": "consumer", "topics": ["orders.confirmed"],
+def test_validation_rejects_event_type_writing_to_the_source_topic():
+    bad = [{"id": "event:x", "kind": "event_type", "topics": ["orders.confirmed"],
             "priority": "normal", "does_not": "Does NOT x"}]
-    assert any("route topic" in e for e in validate(bad))
+    assert any("derived topic" in e for e in validate(bad))
 
 
 def test_no_note_needs_no_embedding(monkeypatch):
@@ -69,18 +69,18 @@ def test_no_note_needs_no_embedding(monkeypatch):
     assert routing.route_event(event(""), t).reason == "no_note"
 
 
-def test_address_note_routes_to_fulfillment_and_raises_priority():
+def test_address_note_derives_a_correction_event_and_raises_priority():
     d = routing.route_event(event("Wrong flat number on my account, it is 12B."), table())
     assert d.kind == "route"
-    assert d.topics == ["route.fulfillment"]
+    assert d.topics == ["orders.address_correction_requested"]
     assert d.score >= config.THRESHOLD and d.margin >= config.MARGIN
     level, why = routing.set_priority(event("x"), d)
     assert (level, why) == ("urgent", "hint:address_correction")
 
 
-def test_billing_note_routes_to_support():
+def test_billing_note_derives_a_billing_event():
     d = routing.route_event(event("I was charged twice for this order"), table())
-    assert d.kind == "route" and d.topics == ["route.support"]
+    assert d.kind == "route" and d.topics == ["orders.billing_issue_reported"]
 
 
 def test_unrelated_note_routes_nowhere():
@@ -88,10 +88,10 @@ def test_unrelated_note_routes_nowhere():
     assert d.kind == "no_route" and d.reason == "below_threshold"
 
 
-def test_ambiguous_match_goes_to_support_with_both_candidates(monkeypatch):
+def test_close_matches_go_to_review_with_both_candidates(monkeypatch):
     monkeypatch.setattr(config, "MARGIN", 1.0)       # every match is within the margin
     d = routing.route_event(event("Wrong flat number on my account, it is 12B."), table())
-    assert d.topics == ["route.support"] and len(d.candidates) == 2
+    assert d.topics == ["orders.note_needs_review"] and len(d.candidates) == 2
 
 
 def test_embedding_failure_becomes_retry(monkeypatch):
@@ -102,7 +102,7 @@ def test_embedding_failure_becomes_retry(monkeypatch):
 
 
 def table_fake_safe():
-    return RouteTable(7, [Entry("event:a", "consumer", [], ["route.fulfillment"], "urgent",
+    return RouteTable(7, [Entry("event:a", "event_type", [], ["orders.address_correction_requested"], "urgent",
                                 "a", [[1.0, 0.0]])])
 
 
@@ -123,7 +123,7 @@ def test_rule_floor_is_never_lowered():
 
 
 def test_hints_stop_counting_above_cap():
-    hint = routing.Route(topics=["route.fulfillment"], score=0.9, margin=0.3,
+    hint = routing.Route(topics=["orders.address_correction_requested"], score=0.9, margin=0.3,
                          priority="urgent", category="address_correction")
     for _ in range(config.HINT_CAP_MIN_EVENTS):
         routing.urgent_share.add(True)
@@ -149,7 +149,7 @@ def test_cached_decision_skips_embedding(monkeypatch):
 
 
 def test_hint_cap_ignores_small_samples():
-    hint = routing.Route(topics=["route.fulfillment"], score=0.9, margin=0.3,
+    hint = routing.Route(topics=["orders.address_correction_requested"], score=0.9, margin=0.3,
                          priority="urgent", category="address_correction")
     routing.urgent_share.add(True)
     assert routing.set_priority(event("x"), hint) == ("urgent", "hint:address_correction")

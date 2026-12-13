@@ -1,7 +1,6 @@
 id:          service:catalog.search
 kind:        service
 targets:     [catalog]
-calls:       {topic: null, priority: normal}
 description: Search the product catalog by text.
 does_not:    Does NOT place or change orders.
 examples:    ["waterproof jacket under 100 dollars"]
