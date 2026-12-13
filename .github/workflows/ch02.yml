@@ -19,6 +19,8 @@ jobs:
         run: pip install -r ch02/companion/build/triage/requirements.txt pytest pyflakes
       - name: Lint
         run: pyflakes ch02/companion/build
+      - name: Listings compile
+        run: python -m py_compile ch02/companion/listings/*.py
       - name: Test
         working-directory: ch02/companion/build
         run: python -m pytest tests -q

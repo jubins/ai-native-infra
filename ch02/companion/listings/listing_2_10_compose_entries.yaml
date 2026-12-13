@@ -1,0 +1,17 @@
+# Listing 2.10 Compose entries for Postgres and the triage worker.
+# The runnable version is ../build/compose.yaml.
+
+  postgres:
+    image: pgvector/pgvector:pg16                                   #A
+    volumes: [./init.sql:/docker-entrypoint-initdb.d/init.sql]
+  triage:
+    build: ./triage
+    env_file: .env                                                  #B
+    environment: [DATABASE_URL=postgresql://triage@postgres/ops,
+                  KAFKA_BOOTSTRAP=kafka:9092]
+
+# #A One instance holds a database per service plus the ops database for incidents and
+#    decisions. init.sql seeds twelve confirmed incidents from past outages, with
+#    their embeddings already computed by the default embedding model.
+# #B The triage worker is the only container with model credentials. The gateway and
+#    the domain services never call a model.
