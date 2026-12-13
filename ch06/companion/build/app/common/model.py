@@ -122,13 +122,19 @@ def _call_inside_envelope(prompt, schema, system, timeout, max_tokens, fallback)
 
 
 def _parse_json(text):
-    match = re.search(r"\{.*\}|\[.*\]", text, re.S)
-    if not match:
-        return None
-    try:
-        return json.loads(match.group(0))
-    except json.JSONDecodeError:
-        return None
+    """The JSON object or array in a reply, with or without a code fence around it."""
+    t = text.strip()
+    fence = re.search(r"```(?:json)?\s*(.*?)```", t, re.S)
+    if fence:
+        t = fence.group(1).strip()
+    for opener, closer in (("{", "}"), ("[", "]")):
+        i, j = t.find(opener), t.rfind(closer)
+        if i != -1 and j > i:
+            try:
+                return json.loads(t[i:j + 1])
+            except json.JSONDecodeError:
+                continue
+    return None
 
 
 # ---------------------------------------------------------------- embed

@@ -15,7 +15,7 @@ sleep "${WARMUP_S:-60}"                         # healthy traffic before the fai
 ./scripts/measure_run.sh --reset
 {
   echo "== exhaust and send"
-  ./scripts/exhaust_orders_pool.sh --seconds "${HOLD_S:-75}"
+  ./scripts/exhaust_orders_pool.sh --seconds "${HOLD_S:-45}"
   ./scripts/send_order_confirmed.sh 5521 --shipping-tier standard
 } | tee "$out"
 ./scripts/wait_for_candidate.sh 0 "${CANDIDATE_WAIT_S:-400}" || true

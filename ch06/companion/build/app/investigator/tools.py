@@ -93,7 +93,8 @@ def get_trace(trace_id):
 def compare_dimensions(service="gateway", minutes=15):
     """Span attributes whose values differ most between failing and normal traces. No model."""
     data = httpx.get(f"{config.JAEGER_URL}/api/traces",
-                     params={"service": service, "lookback": f"{int(minutes)}m", "limit": 300},
+                     params={"service": service, "start": int((time.time() - minutes * 60) * 1e6),
+                             "end": int(time.time() * 1e6), "limit": 300},
                      timeout=8).json().get("data", [])
     fail, base = Counter(), Counter()
     nf = nb = 0

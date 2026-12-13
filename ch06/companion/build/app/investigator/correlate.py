@@ -131,7 +131,7 @@ def rule_summary(group):
 
 
 SUMMARY_PROMPT = """These error lines were grouped because they share traces or meaning.
-Explain in two sentences what failed and where it started. Do not claim a cause the
+Explain in at most two short sentences what failed and where it started. Do not claim a cause the
 lines do not show. Cite span IDs from the list in square brackets.
 
 Lines (service, signature, span_id, order_id):
@@ -171,7 +171,7 @@ def correlate(lines, use_embeddings=True, use_model=True):
                   for l in _sample(g.lines)]
         res = ask_model(SUMMARY_PROMPT.format(lines="\n".join(map(str, sample))),
                         schema=lambda v: None if isinstance(v, dict) and v.get("summary") else "no_summary",
-                        fallback=None, timeout=config.SUMMARY_TIMEOUT_S, max_tokens=300,
+                        fallback=None, timeout=config.SUMMARY_TIMEOUT_S, max_tokens=600,
                         step=f"group_summary_{i + 1}")
         if res.value is not None and cites_only(res.value, g.span_ids):
             g.summary, g.summary_source = res.value["summary"], "model"

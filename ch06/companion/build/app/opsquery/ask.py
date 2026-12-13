@@ -147,7 +147,7 @@ def ask_telemetry(question, context="", component="ops-query"):
     metrics, labels = catalog()
     draft = ask_model(QUERY_PROMPT.format(catalog=catalog_text(), context=context or "(none)",
                                           question=question),
-                      schema=_queries_ok, fallback=None, timeout=20, max_tokens=600,
+                      schema=_queries_ok, fallback=None, timeout=20, max_tokens=1000,
                       component=component, step="ops_query_draft")
     if draft.value is None:
         out = dashboard_link(question, draft.reason or "no_draft")
@@ -192,7 +192,7 @@ def ask_telemetry(question, context="", component="ops-query"):
     expl = ask_model(EXPLAIN_PROMPT.format(question=question,
                                            rows=json.dumps(rows, default=str)[:6000]),
                      schema=lambda v: None if isinstance(v, dict) and v.get("answer") else "no_answer",
-                     fallback={"answer": table_of(rows), "cited": []}, timeout=20, max_tokens=400,
+                     fallback={"answer": table_of(rows), "cited": []}, timeout=20, max_tokens=800,
                      component=component, step="ops_query_explain")
     out = {"answer": expl.value["answer"], "source": expl.source, "reason": expl.reason,
            "queries": queries, "evidence": rows, "graphs": links}

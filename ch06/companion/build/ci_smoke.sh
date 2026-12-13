@@ -81,12 +81,14 @@ echo "    trace $trace: $services"
   || fail "[10] trace for 5521 incomplete: $services"
 genai=0
 for _ in $(seq 1 30); do
-  curl -s "localhost:16686/api/traces?service=investigation-agent&lookback=15m&limit=20" \
+  now=$(date +%s)
+  curl -s "localhost:16686/api/traces?service=investigation-agent&start=$(( (now - 900) * 1000000 ))&end=$(( now * 1000000 ))&limit=20" \
     | grep -q '"gen_ai.operation.name"' && { genai=1; break; }
   sleep 2
 done
 [ "$genai" = 1 ] \
-  && pass "[11] the agent's model calls appear as GenAI spans in Jaeger" || fail "[11] no GenAI spans"
+  && pass "[11] the agent's model calls appear as GenAI spans in Jaeger" \
+  || { fail "[11] no GenAI spans"; curl -s localhost:16686/api/services; echo; }
 
 hr
 docker compose exec -T postgres psql -U investigator -d platform -c \

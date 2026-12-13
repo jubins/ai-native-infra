@@ -44,12 +44,17 @@ jobs:
                  "SELECT coalesce(max(id),0) FROM incident_candidates")
           sed -i "s|^MODEL_API_KEY=.*|MODEL_API_KEY=invalid|" .env
           docker compose up -d --force-recreate investigation-agent ops-query
-          # A fresh Prometheus and Alertmanager start a new alert episode.
-          docker compose up -d --force-recreate prometheus alertmanager
-          sleep 60
+          # Wait for the first episode's burn-rate alert to resolve, so the
+          # next failure starts a new episode and a new investigation.
+          for i in $(seq 1 90); do
+            n=$(docker compose exec -T postgres psql -U platform -d platform -tAc \
+                "SELECT count(*) FROM alert_history WHERE alertname = 'OrdersBurnRate1h' AND status = 'resolved'")
+            [ "$n" -ge 1 ] && break; sleep 10
+          done
+          sleep 30
           {
             echo "== exhaust and send"
-            ./scripts/exhaust_orders_pool.sh --seconds 75
+            ./scripts/exhaust_orders_pool.sh --seconds 45
             ./scripts/send_order_confirmed.sh 5527 --shipping-tier standard
           } | tee "$out"
           ./scripts/wait_for_candidate.sh "$last" 300 || true

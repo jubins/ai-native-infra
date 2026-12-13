@@ -36,7 +36,7 @@ Tools:
 Evidence so far (oldest first):
 {evidence}
 
-Step {step} of at most {max_steps}. Either call one tool:
+Step {step} of at most {max_steps}.{last_step} Keep the hypothesis to one sentence. Either call one tool:
 {{"done": false, "hypothesis": "...", "tool": "<name>", "args": {{...}}}}
 or finish:
 {{"done": true, "summary": "<three sentences: what is failing, where it started, what customers see>",
@@ -53,6 +53,11 @@ def _next_step_ok(v):
     if v["done"]:
         return None if v.get("summary") and v.get("severity") in SEV_ORDER else "incomplete_finish"
     return None if isinstance(v.get("tool"), str) and isinstance(v.get("args", {}), dict) else "no_tool"
+
+
+def _lines():
+    return db.query("SELECT service, signature, trace_id, span_id, order_id, at FROM error_logs"
+                    " WHERE at > now() - %s::interval ORDER BY at", (f"{config.WINDOW_MIN} minutes",))
 
 
 def _short(x, n=2500):
@@ -73,23 +78,22 @@ def investigate(alert):
                                "summary": alert.get("annotations", {}).get("summary")}}]
         tool_calls, final, last_raw, reason = [], None, None, None
         groups = None
-        lines = db.query("SELECT service, signature, trace_id, span_id, order_id, at FROM error_logs"
-                         " WHERE at > now() - %s::interval ORDER BY at",
-                         (f"{config.WINDOW_MIN} minutes",))
         steps = 0
         for step in range(1, config.MAX_STEPS + 1):
             plan = ask_model(STEP_PROMPT.format(context=context["text"], tools=tools.TOOL_HELP,
                                                 evidence="\n".join(_short(e) for e in evidence),
-                                                step=step, max_steps=config.MAX_STEPS),
+                                                step=step, max_steps=config.MAX_STEPS,
+                                                last_step=(" This is the last step: finish now."
+                                                           if step == config.MAX_STEPS else "")),
                              schema=_next_step_ok, fallback={"done": True, "stop": True},
-                             timeout=config.STEP_TIMEOUT_S, max_tokens=700, step=f"step_{step}")
+                             timeout=config.STEP_TIMEOUT_S, max_tokens=1500, step=f"step_{step}")
             steps = step
             last_raw = plan.raw or last_raw
             if plan.source == "fallback":
                 reason = plan.reason
                 break
             if groups is None:                     # group once the model has answered
-                groups = correlate.correlate(lines, use_embeddings=True, use_model=True)
+                groups = correlate.correlate(_lines(), use_embeddings=True, use_model=True)
                 evidence.append({"error_groups": [g.as_dict() for g in groups[:6]]})
             if plan.value["done"]:
                 final = plan.value
@@ -116,7 +120,7 @@ def investigate(alert):
                                    "ms": round((time.perf_counter() - t0) * 1000, 1)})
             evidence.append({"step": step, "tool": name, "args": args, "result": result})
         if groups is None:                         # model never answered: traces and signatures only
-            groups = correlate.correlate(lines, use_embeddings=False, use_model=False)
+            groups = correlate.correlate(_lines(), use_embeddings=False, use_model=False)
         if final is None and reason is None:
             reason = "max_steps"
         return build_candidate(alert, context, groups, final, tool_calls, steps, last_raw,
