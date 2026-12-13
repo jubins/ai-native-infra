@@ -65,7 +65,9 @@ a note. Orders still processes it, the source position appears on
 
 **One measured run** for the chapter's numbers: `./scripts/measured_run.sh`
 starts a fresh stack, publishes the table, sends three orders and prints the
-audit rows and the usage report.
+audit rows and the usage report. The `ch05_measured_run` workflow does the same
+on GitHub with the repository secrets `MODEL_API_KEY` and `EMBEDDING_API_KEY`;
+it runs on demand or on a push whose commit message contains `[measure]`.
 
 ## Without keys
 
