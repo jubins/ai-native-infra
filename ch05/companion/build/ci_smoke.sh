@@ -45,8 +45,12 @@ echo "    audit: $row"
   || fail "[3] unexpected decision: $row"
 topic route.fulfillment | grep -q '"order_id": "5521"' \
   && pass "[4] notification on route.fulfillment" || fail "[4] no notification on route.fulfillment"
-wait_for "SELECT count(*) FROM processed_orders WHERE order_id = '5521' AND lane = 'urgent'" 1 30 \
-  && pass "[5] Orders started 5521 once, from the urgent lane" || fail "[5] 5521 not started from urgent lane"
+# Which lane starts the order first depends on backlog: on an idle stack the
+# normal lane can reach it before the urgent copy arrives. Either way it starts once.
+wait_for "SELECT count(*) FROM processed_orders WHERE order_id = '5521'" 1 30 \
+  && [ "$(docker compose logs orders 2>/dev/null | grep -c 'order 5521 started')" = "1" ] \
+  && pass "[5] Orders started 5521 exactly once ($(sql "SELECT lane FROM processed_orders WHERE order_id = '5521'") lane first)" \
+  || fail "[5] 5521 not started exactly once"
 
 hr
 ./scripts/send_order_confirmed.sh 5522 --shipping-tier standard
@@ -57,8 +61,11 @@ wait_for "SELECT count(*) FROM processed_orders WHERE order_id = '5522' AND lane
 
 hr
 ./scripts/send_order_confirmed.sh 5523 --shipping-tier express
-wait_for "SELECT count(*) FROM processed_orders WHERE order_id = '5523' AND lane = 'urgent'" 1 30 \
-  && pass "[8] express rule puts 5523 on the urgent lane" || fail "[8] 5523 not on urgent lane"
+wait_for "SELECT count(*) FROM routing_audit WHERE order_id = '5523' AND priority = 'urgent' AND why = 'rule:express'" 1 30 \
+  && topic orders.confirmed.urgent | grep -q '"order_id": "5523"' \
+  && wait_for "SELECT count(*) FROM processed_orders WHERE order_id = '5523'" 1 30 \
+  && pass "[8] express rule copies 5523 to the urgent lane; it starts once" \
+  || fail "[8] 5523 not copied to the urgent lane"
 
 hr
 printf 'MODEL_PROVIDER=none\nEMBEDDING_PROVIDER=voyage\nEMBEDDING_API_KEY=invalid\n' > .env
