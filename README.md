@@ -17,7 +17,7 @@ Companion code for *AI-Native Infrastructure* by Jubin Soni, published by Mannin
 - [Prerequisites](#prerequisites)
 - [Chapter Guide](#chapter-guide)
   - [Chapter 1 — The AI-Native Paradigm Shift](#chapter-1--the-ai-native-paradigm-shift)
-  - [Chapter 2 — First Principles and Architectural Patterns](#chapter-2--first-principles-and-architectural-patterns)
+  - [Chapter 2 — AI Primitives and Your First AI-Native Component](#chapter-2--ai-primitives-and-your-first-ai-native-component)
   - [Chapter 3 — API Design and Contract Evolution](#chapter-3--api-design-and-contract-evolution)
   - [Chapter 5 — Event-Driven Architecture](#chapter-5--event-driven-architecture)
   - [Appendix A — Shared Setup](#appendix-a--shared-setup)
@@ -43,7 +43,7 @@ All chapters are covered by CI smoke tests that run on every pull request.
 
 - Python 3.10+
 - Docker and Docker Compose (chapters 1, 2, 3 and 5)
-- A model API key: chapters 1 and 5 read `MODEL_API_KEY` (Claude by default, OpenAI supported) and chapter 5 also reads `EMBEDDING_API_KEY`; chapters 2 and 3 and appendix A read a [Gemini API key](https://aistudio.google.com)
+- A model API key: chapters 1, 2 and 5 read `MODEL_API_KEY` (Claude by default, OpenAI supported), and chapters 2 and 5 also read `EMBEDDING_API_KEY` (Voyage AI by default); chapter 3 and appendix A read a [Gemini API key](https://aistudio.google.com). Chapters 1, 2 and 5 run their smoke tests without keys.
 - `curl`, `jq`, `uuidgen` (chapter 3 smoke tests; pre-installed on macOS)
 
 ---
@@ -67,24 +67,20 @@ See [ch01/README.md](ch01/README.md) for the full listing index and the keyless 
 
 ---
 
-### Chapter 2 — First Principles and Architectural Patterns
+### Chapter 2 — AI Primitives and Your First AI-Native Component
 
-> Builds a seven-container platform skeleton (gateway, catalog, checkout, orders, Postgres, Redis, Kafka) and demonstrates eight AI-native infrastructure patterns.
+> Builds the platform skeleton (gateway, catalog, checkout, orders, Postgres, Redis, Kafka) and a triage worker in the control plane: an agent with two read-only tools, one skill, one subagent and three hooks, inside a safety envelope that falls back to the existing rules and audits every decision.
 
 ```bash
-pip install -r appendix_a/requirements.txt
-export GEMINI_API_KEY="your-key-here"
-
-# Run standalone listings
-python ch02/companion/listings/listing_2_1_string_match.py
-
-# Run the platform skeleton
 cd ch02/companion/build
-bash listing_2_13_bring_up_build.sh
-bash smoke_test.sh
+cp .env.example .env        # set MODEL_API_KEY and EMBEDDING_API_KEY
+docker compose up -d --build
+./scripts/exhaust_orders_pool.sh
+docker compose exec kafka kafka-console-consumer.sh \
+    --bootstrap-server kafka:9092 --topic triage.decisions --from-beginning
 ```
 
-See [ch02/README.md](ch02/README.md) for the full listing index and bonus patterns.
+See [ch02/README.md](ch02/README.md) for the full listing index and the keyless smoke tests.
 
 ---
 
@@ -122,7 +118,7 @@ See [ch05/README.md](ch05/README.md) for the full listing index and the keyless 
 
 ### Appendix A — Running the Code Listings
 
-> The complete intelligent health checker build (Listings A.1–A.8) moved from chapter 1, plus the shared `ch02_setup.py` scaffolding used by chapter 2 standalone listings.
+> The complete intelligent health checker build (Listings A.1–A.8) moved from chapter 1, plus the `ch02_setup.py` scaffolding written for the earlier chapter 2 listings.
 
 ```bash
 pip install -r appendix_a/requirements.txt

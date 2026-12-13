@@ -1,0 +1,32 @@
+name: ch02_measured_run
+
+# Manual run with real keys, for the chapter's measured numbers.
+# Needs repository secrets MODEL_API_KEY and EMBEDDING_API_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      fallback:
+        description: "Also run the invalid-key fallback check"
+        type: boolean
+        default: false
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write .env from secrets
+        working-directory: ch02/companion/build
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          EMBEDDING_API_KEY: ${{ secrets.EMBEDDING_API_KEY }}
+        run: |
+          cp .env.example .env
+          sed -i "s|^MODEL_API_KEY=.*|MODEL_API_KEY=${MODEL_API_KEY}|" .env
+          sed -i "s|^EMBEDDING_API_KEY=.*|EMBEDDING_API_KEY=${EMBEDDING_API_KEY}|" .env
+      - name: Measured run
+        working-directory: ch02/companion/build
+        run: ./scripts/measured_run.sh ${{ inputs.fallback && '--fallback' || '' }}
+      - name: Table 2.2 token counts
+        working-directory: ch02/companion/build
+        run: ./scripts/count_tokens.sh --claude

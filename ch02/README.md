@@ -1,93 +1,127 @@
-# Chapter 2 — First Principles and Architectural Patterns
+# Chapter 2 — AI Primitives and Your First AI-Native Component
 
 [![ch02_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch02.yml)
 
-Companion code for chapter 2 of *AI-Native Infrastructure*.
+Companion code for chapter 2 of *AI-Native Infrastructure*: the platform
+skeleton (gateway, catalog, checkout, orders, Postgres, Redis, Kafka) and a
+triage worker in the control plane that turns error log lines into one
+structured decision per signature, inside a safety envelope.
 
-## Setup
+## What the build adds
 
-The standalone listings depend on shared scaffolding in `appendix_a/`.
-Install once from the repo root:
+| Piece | Where | Chapter |
+| ----- | ----- | ------- |
+| Services that log JSON to stdout and publish every ERROR line to `logs.errors` | `build/app/` | Section 2.7.2 |
+| Orders with a pool of 20 and a read-only `/pool` endpoint | `build/app/orders/main.py` | Sections 2.7.4, 2.7.5 |
+| `ask_model`: one deadline, one retry for 429/5xx/resets, validation, confidence floor, domain check, fallback, source and reason | `build/triage/envelope.py` | Listing 2.5, Table 2.1 |
+| The agent loop with a step limit, the `incident-search` subagent and skill loading | `build/triage/agent.py` | Listing 2.4, section 2.2.5 |
+| `normalize`, `signature_of`, `build_triage_prompt` with `INPUT_BUDGET = 1200` | `build/triage/normalize.py` | Listing 2.6, section 2.4.2 |
+| `incidents` with `vector(1024)` and HNSW, the `triage` role, the audit table | `build/init.sql` | Listing 2.7, Table 2.3 |
+| `recent_deploys`, `pool_metrics`, `search_incidents` (read-only) | `build/triage/tools.py` | Listing 2.8, Table 2.3 |
+| The three hooks: trigger, PreToolUse allowlist, SEV1 rule | `build/triage/hooks.py` | Figure 2.10 |
+| `skills/pool-exhaustion/SKILL.md` | `build/triage/skills/` | Listing 2.11 |
+| The triage worker (rules, trigger, `ask_model`, SEV1 check, send, audit, commit) | `build/triage/worker.py` | Listing 2.12 |
+| ADR-007 and where each guardrail row is enforced | `build/adr/ADR-007-triage-agent.md` | Table 2.3 |
 
-```bash
-pip install -r appendix_a/requirements.txt
-export GEMINI_API_KEY="your-key-here"
-```
+The gateway and the three services never call a model. The triage container
+is the only one with model credentials.
 
-Run listings from the repo root so Python can find `ch02_setup`:
+## Run it (section 2.7.5)
 
-```bash
-python ch02/companion/listings/listing_2_1_string_match.py
-```
-
-See `appendix_a/README.md` for details on what each key is needed for.
-
-## Structure
-
-```
-ch02/companion/
-├── listings/     # standalone concept listings — one file per chapter listing
-├── bonus/        # extra runnable examples for patterns from Table 2.4
-└── build/        # runnable platform skeleton (Listings 2.9–2.13)
-```
-
-## Standalone listings (sections 2.1–2.2)
-
-Each file corresponds directly to a numbered listing in the chapter:
-
-| Listing | File | What it does |
-| ------- | ---- | ------------ |
-| 2.1 | `listings/listing_2_1_string_match.py` | Traditional ILIKE search; returns 0 results for natural-language queries |
-| 2.2 | `listings/listing_2_2_semantic_search.py` | Semantic search via embeddings; returns ranked results |
-| 2.3 | `listings/listing_2_3_static_autoscaler.py` | Static CPU-threshold autoscaler; wrong in both directions |
-| 2.4 | `listings/listing_2_4_autonomous_autoscaler.py` | Autonomous autoscaler with envelope and fallback |
-| 2.5 | `listings/listing_2_5_ranker_antipattern.py` | Anti-pattern: ranker that learns from its own decisions |
-| 2.6 | `listings/listing_2_6_bounded_intelligence.py` | Bounded-intelligence envelope demonstrated end-to-end |
-| 2.7 | `listings/listing_2_7_semantic_routing.py` | Semantic routing: picks a service from the meaning of the request |
-| 2.8 | `listings/listing_2_8_predictive_scaling.py` | Predictive scaling: slow loop writes forecast, fast loop reads it |
-
-## Bonus listings (patterns from Table 2.4)
-
-The chapter introduces eight infrastructure patterns; only semantic routing and
-predictive scaling are developed into full numbered listings. The `bonus/`
-directory contains runnable implementations of the remaining six patterns from
-Table 2.4, plus one additional anti-pattern. They follow the same
-bounded-intelligence structure as the chapter listings and are a useful
-reference when applying these patterns in your own systems.
-
-| File | Pattern |
-| ---- | ------- |
-| `bonus/adaptive_api.py` | Adaptive APIs — model maps fields by meaning across schema versions |
-| `bonus/hybrid_storage.py` | Hybrid storage — exact match and semantic search side by side |
-| `bonus/intelligent_events.py` | Intelligent events — priority and routing inferred from event content |
-| `bonus/observability.py` | AI-native observability — natural-language question answered from telemetry |
-| `bonus/autonomous_healing.py` | Autonomous healing — model proposes one action from a fixed allowlist |
-| `bonus/adaptive_security.py` | Adaptive security — model flags requests that deviate from a baseline |
-| `bonus/chained_calls_antipattern.py` | Anti-pattern: chained AI calls without guardrails between steps |
-
-## Build listings — platform skeleton (section 2.4)
-
-The `build/` directory contains the seven-container platform skeleton.
-These are the files the chapter references in sections 2.4.5–2.4.9:
-
-| Listing | File | Description |
-| ------- | ---- | ----------- |
-| 2.9  | `build/listing_2_9_docker_compose.yml` | Seven-container Compose stack |
-| 2.10 | `build/gateway/main.py` | Path-based proxy gateway |
-| 2.11 | `build/catalog/main.py` | Minimal catalog service with ILIKE search |
-| 2.12 | `build/listing_2_12_postgres_init.sql` | Three databases + product seed data |
-| 2.13 | `build/listing_2_13_bring_up_build.sh` | Bring up all seven containers |
-| —    | `build/smoke_test.sh` | Verify the four calls from the chapter |
-
-To bring it up:
+Prerequisites: Docker with Compose, about 4 GB of memory for the containers,
+a model API key (Claude by default) and an embedding API key (Voyage AI by
+default; OpenAI also supported).
 
 ```bash
 cd ch02/companion/build
-bash listing_2_13_bring_up_build.sh   # bring up all seven containers
-bash smoke_test.sh                # verify the four calls from the chapter
+cp .env.example .env        # set MODEL_API_KEY and EMBEDDING_API_KEY
+
+docker compose up -d --build
+./scripts/exhaust_orders_pool.sh
+docker compose exec kafka kafka-console-consumer.sh \
+  --bootstrap-server kafka:9092 --topic triage.decisions --from-beginning
 ```
 
-> **What this builds:** a gateway routing to catalog, checkout, and orders,
-> backed by a single Postgres instance, with Redis and Kafka wired for later
-> chapters. The catalog uses plain ILIKE search — intentionally limited so
-> chapter 3 has a clear baseline to improve on.
+Then:
+
+```bash
+./scripts/show_decisions.sh  # the triage_decisions audit rows
+./scripts/measure_run.sh     # tokens and latency of every model and embedding call
+```
+
+On first start the `seed-incidents` job embeds the twelve confirmed incidents
+in one embedding call. After that, each new signature costs one agent run: the
+triage agent (usually two model calls) plus the `incident-search` subagent (two
+model calls and one embedding call). Repeats of the same signature within ten
+minutes cost nothing.
+
+**Fallback check:** set `MODEL_API_KEY` to an invalid value in `.env`, run
+`docker compose up -d --force-recreate triage`, then run the script again
+after the ten-minute cache expires (or `docker compose exec redis redis-cli FLUSHALL`).
+Decisions now have `"source": "fallback"`, a `reason` with the authentication
+error, and a category from the regular-expression rules. Fallback decisions are
+not cached, so every line of the signature writes one.
+
+**One measured run** for the chapter's numbers: `./scripts/measured_run.sh`
+starts a fresh stack, runs the commands above, then prints the decision, the
+audit rows and the usage report. `./scripts/measured_run.sh --fallback` adds
+the invalid-key check at the end. `./scripts/count_tokens.sh` prints the
+Table 2.2 token counts with the o200k_base tokenizer (`--claude` adds Claude's
+counts).
+
+## Without keys
+
+```bash
+make test     # unit tests for normalize, rules, hooks, ask_model and the agent loop
+make smoke    # the full stack on the deterministic fake providers (what CI runs)
+```
+
+`MODEL_PROVIDER=fake` plays the agent and the subagent from the tools it is
+offered, and `EMBEDDING_PROVIDER=fake` is a bag-of-words hash. They keep CI
+keyless and deterministic, and their answers say nothing about real triage
+quality. `FAKE_MODEL_BEHAVIOR` (`malformed`, `truncated`, `low_confidence`,
+`wrong_service`, `slow`, `error_429`, `error_401`) reproduces the rows of Table 2.1.
+
+## Providers
+
+| Setting | Default | Also |
+| ------- | ------- | ---- |
+| `MODEL_PROVIDER` | `anthropic` (Claude, `TRIAGE_MODEL=claude-sonnet-5-5`, `TRIAGE_EFFORT=low` sent as `output_config.effort`) | `openai` (effort sent as `reasoning_effort`), `fake` |
+| `EMBEDDING_PROVIDER` | `voyage` (`voyage-4-lite`, 1,024 dimensions) | `openai` (asked for 1,024 dimensions), `fake` |
+
+Switching providers changes `.env` and nothing else. Rerun your labeled set
+before trusting the 0.6 confidence floor on a new model (section 2.7.1).
+
+## Listings
+
+Listings 2.1 to 2.6, 2.8 and 2.12 are pseudocode in the chapter and live in
+`companion/listings/` for reading alongside the text. The others are files of
+the build.
+
+| Listing | File |
+| ------- | ---- |
+| 2.1 | `listings/listing_2_1_message_classification.txt` |
+| 2.2 | `listings/listing_2_2_create_pr_skill.txt` |
+| 2.3 | `listings/listing_2_3_pre_pr_hook.txt` |
+| 2.4 | `listings/listing_2_4_main_agent_subagent.txt` (runnable loop: `build/triage/agent.py`) |
+| 2.5 | `listings/listing_2_5_ask_model.txt` (runnable: `build/triage/envelope.py`) |
+| 2.6 | `listings/listing_2_6_normalize_token_budget.txt` (runnable: `build/triage/normalize.py`) |
+| 2.7 | `build/init.sql` |
+| 2.8 | `listings/listing_2_8_retrieval_triage.txt` (its pieces: `build/triage/tools.py`, `rules.py`) |
+| 2.9 | `build/.env.example` |
+| 2.10 | `build/compose.yaml` (`postgres` and `triage`) |
+| 2.11 | `build/triage/skills/pool-exhaustion/SKILL.md` |
+| 2.12 | `listings/listing_2_12_triage_worker.txt` (runnable: `build/triage/worker.py`) |
+| 2.13 | the commands under "Run it"; `build/scripts/exhaust_orders_pool.sh` |
+
+## Dev-stack limits
+
+- `init.sql` creates the incidents table; the `seed-incidents` job fills it on
+  first start, because the vectors depend on your embedding provider. If the
+  embedding key is missing or invalid, the job logs it and the worker runs
+  without history.
+- `count_tokens` in `build_triage_prompt` is an estimate (about 3.5 characters
+  per token), not a tokenizer. Exact counts come from `scripts/count_tokens.sh`.
+- Single-broker Kafka, no ACLs. Postgres roles are the only access control.
+- The worker processes `logs.errors` with one consumer, which is what makes
+  every repeat of a signature wait for the first decision and reuse it.
