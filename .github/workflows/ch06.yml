@@ -1,0 +1,36 @@
+name: ch06_build
+
+on:
+  pull_request:
+    paths:
+      - "ch06/**"
+      - ".github/workflows/ch06.yml"
+  push:
+    branches: ["j-ch06-**"]
+    paths:
+      - "ch06/**"
+      - ".github/workflows/ch06.yml"
+
+jobs:
+  unit:
+    name: Checks on model output (unit tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r ch06/companion/build/app/requirements.txt pytest
+      - name: Test
+        working-directory: ch06/companion/build/app
+        run: EMBEDDING_PROVIDER=fake MODEL_PROVIDER=none python -m pytest ../tests -q
+
+  smoke:
+    name: Observability stack smoke tests (no API keys)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run smoke tests
+        working-directory: ch06/companion/build
+        run: bash ci_smoke.sh

@@ -1,0 +1,61 @@
+# Recording rules for the Orders availability SLO (99.9% over 30 days) and the
+# alert rules the platform pages on. Owned by the teams in the `team` label.
+groups:
+  - name: slo-orders
+    rules:
+      # Error ratio of /orders/* requests as customers see them, at the gateway.
+      - record: error_ratio:orders_requests:5m
+        expr: |
+          sum(rate(http_requests_total{service="gateway",route="/orders/*",code=~"5.."}[5m]))
+          / sum(rate(http_requests_total{service="gateway",route="/orders/*"}[5m]))
+      - record: error_ratio:orders_requests:30m
+        expr: |
+          sum(rate(http_requests_total{service="gateway",route="/orders/*",code=~"5.."}[30m]))
+          / sum(rate(http_requests_total{service="gateway",route="/orders/*"}[30m]))
+      - record: error_ratio:orders_requests:1h
+        expr: |
+          sum(rate(http_requests_total{service="gateway",route="/orders/*",code=~"5.."}[1h]))
+          / sum(rate(http_requests_total{service="gateway",route="/orders/*"}[1h]))
+      - record: error_ratio:orders_requests:6h
+        expr: |
+          sum(rate(http_requests_total{service="gateway",route="/orders/*",code=~"5.."}[6h]))
+          / sum(rate(http_requests_total{service="gateway",route="/orders/*"}[6h]))
+      # Burn rate = error ratio / error budget (0.1%).
+      - record: burn_rate:orders_requests:5m
+        expr: error_ratio:orders_requests:5m / 0.001
+      - record: burn_rate:orders_requests:30m
+        expr: error_ratio:orders_requests:30m / 0.001
+      - record: burn_rate:orders_requests:1h
+        expr: error_ratio:orders_requests:1h / 0.001
+      - record: burn_rate:orders_requests:6h
+        expr: error_ratio:orders_requests:6h / 0.001
+
+  - name: pages
+    rules:
+      # Symptom rules: the multiwindow rows of the SRE Workbook (table 5-8).
+      - alert: OrdersBurnRate1h
+        expr: burn_rate:orders_requests:1h > 14.4 and burn_rate:orders_requests:5m > 14.4
+        labels: {team: orders, service: orders, severity: page, kind: burn_rate, slo: orders-availability}
+        annotations: {summary: "Orders availability SLO: 2% of the 30-day budget in an hour"}
+      - alert: OrdersBurnRate6h
+        expr: burn_rate:orders_requests:6h > 6 and burn_rate:orders_requests:30m > 6
+        labels: {team: orders, service: orders, severity: page, kind: burn_rate, slo: orders-availability}
+        annotations: {summary: "Orders availability SLO: 5% of the 30-day budget in six hours"}
+      # Older rules that page on causes, kept until the burn-rate rules prove they catch the same incidents.
+      - alert: OrdersErrorLine
+        expr: increase(log_errors_total{service="orders"}[1m]) > 0
+        labels: {team: orders, service: orders, severity: page, kind: cause}
+        annotations: {summary: "Orders wrote an ERROR line"}
+      - alert: GatewayHigh5xx
+        expr: sum(rate(http_requests_total{service="gateway",code=~"5.."}[1m])) > 1
+        for: 30s
+        labels: {team: platform, service: gateway, severity: page, kind: cause}
+        annotations: {summary: "Gateway is returning 5xx responses"}
+
+  - name: tickets
+    rules:
+      - alert: OrdersPoolSaturated
+        expr: max(orders_pool_waiting) > 0
+        for: 30s
+        labels: {team: orders, service: orders, severity: ticket, kind: cause}
+        annotations: {summary: "Requests are waiting for an Orders database connection"}

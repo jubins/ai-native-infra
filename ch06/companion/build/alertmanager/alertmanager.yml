@@ -1,0 +1,34 @@
+# Alertmanager decides who is paged. The first route copies every alert to
+# alerts.firing (through the alert bridge) and continues; the routing tree
+# below it pages the owning team. No model can change this file.
+route:
+  receiver: "null"
+  group_by: [alertname, service]
+  group_wait: 5s
+  group_interval: 30s
+  repeat_interval: 4h
+  routes:
+    - receiver: alerts-firing
+      continue: true
+    - receiver: orders-oncall
+      matchers: [team="orders", severity="page"]
+    - receiver: platform-oncall
+      matchers: [team="platform", severity="page"]
+    - receiver: tickets
+      matchers: [severity="ticket"]
+
+receivers:
+  - name: "null"
+  - name: alerts-firing
+    webhook_configs:
+      - url: http://alerthooks:8070/firing
+        send_resolved: true
+  - name: orders-oncall
+    webhook_configs:
+      - url: http://alerthooks:8070/page/orders-oncall
+  - name: platform-oncall
+    webhook_configs:
+      - url: http://alerthooks:8070/page/platform-oncall
+  - name: tickets
+    webhook_configs:
+      - url: http://alerthooks:8070/ticket

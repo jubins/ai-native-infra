@@ -1,0 +1,10 @@
+id: orders
+kind: service
+owner: orders
+description: >
+  Starts confirmed orders read from orders.confirmed and serves order status on
+  /orders/{id}. Holds a Postgres connection pool of 20 connections.
+does_not: >
+  Does not take payment, does not route requests and does not decide delivery;
+  a confirmation it cannot process after three attempts goes to orders.confirmed.dlq.
+calls: [postgres]

@@ -1,0 +1,82 @@
+name: ch06_measured_run
+
+# One run with real keys, for the chapter's measured numbers (section 6.7.4).
+# Needs repository secrets MODEL_API_KEY and EMBEDDING_API_KEY.
+# Runs on demand, or on a push to a ch06 branch whose commit message
+# contains [measure], so ordinary pushes spend no API calls.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["j-ch06-**"]
+    paths: ["ch06/**", ".github/workflows/ch06_measure.yml"]
+
+jobs:
+  measure:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[measure]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          EMBEDDING_API_KEY: ${{ secrets.EMBEDDING_API_KEY }}
+        run: |
+          [ -n "$MODEL_API_KEY" ] || { echo "::error::secret MODEL_API_KEY is not set"; exit 1; }
+          [ -n "$EMBEDDING_API_KEY" ] || { echo "::error::secret EMBEDDING_API_KEY is not set"; exit 1; }
+      - name: Write .env from secrets
+        working-directory: ch06/companion/build
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          EMBEDDING_API_KEY: ${{ secrets.EMBEDDING_API_KEY }}
+        run: |
+          cp .env.example .env
+          sed -i "s|^MODEL_API_KEY=.*|MODEL_API_KEY=${MODEL_API_KEY}|" .env
+          sed -i "s|^EMBEDDING_API_KEY=.*|EMBEDDING_API_KEY=${EMBEDDING_API_KEY}|" .env
+      - name: Measured run
+        working-directory: ch06/companion/build
+        run: ./scripts/measured_run.sh
+      - name: Fallback check (invalid model key)
+        working-directory: ch06/companion/build
+        run: |
+          out=results/fallback_run.txt
+          last=$(docker compose exec -T postgres psql -U platform -d platform -tAc \
+                 "SELECT coalesce(max(id),0) FROM incident_candidates")
+          sed -i "s|^MODEL_API_KEY=.*|MODEL_API_KEY=invalid|" .env
+          docker compose up -d --force-recreate investigation-agent ops-query
+          # A fresh Prometheus and Alertmanager start a new alert episode.
+          docker compose up -d --force-recreate prometheus alertmanager
+          sleep 60
+          {
+            echo "== exhaust and send"
+            ./scripts/exhaust_orders_pool.sh --seconds 75
+            ./scripts/send_order_confirmed.sh 5527 --shipping-tier standard
+          } | tee "$out"
+          ./scripts/wait_for_candidate.sh "$last" 300 || true
+          {
+            echo "== pages after the fallback episode"
+            docker compose exec -T postgres psql -U platform -d platform -c \
+              "SELECT receiver, alertname, at::time(0) FROM pages ORDER BY id"
+            echo "== candidate"
+            ./scripts/show_incident_candidates.sh
+            echo "== reprocess requests on the topic"
+            docker compose exec -T kafka kafka-console-consumer.sh --bootstrap-server kafka:9092 \
+              --topic orders.reprocess_requested --from-beginning --timeout-ms 5000 2>/dev/null || true
+            echo "== /ops/query"
+            curl -s localhost:8090/ops/query \
+              -d '{"question": "Why are /orders requests failing in the last 15 minutes?"}' | python3 -m json.tool
+            echo "== model calls"
+            ./scripts/measure_run.sh
+          } | tee -a "$out"
+      - name: Service logs
+        if: always()
+        working-directory: ch06/companion/build
+        run: |
+          docker compose logs --no-color investigation-agent orders-replay ops-query alerthooks 2>/dev/null | tail -150 > results/service_logs.txt || true
+          tail -80 results/service_logs.txt || true
+      - name: Keep results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ch06-measured-run
+          path: ch06/companion/build/results/
