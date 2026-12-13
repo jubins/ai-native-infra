@@ -36,6 +36,7 @@ CACHE_TTL_S = _int("DECISION_CACHE_TTL_S", 600)
 # Priority (Listing 5.3)
 HINT_CAP_SHARE = _float("HINT_CAP_SHARE", 0.10)
 HINT_WINDOW_S = _int("HINT_WINDOW_S", 60)
+HINT_CAP_MIN_EVENTS = _int("HINT_CAP_MIN_EVENTS", 20)   # below this, the share is not applied
 
 # Enrichment (section 5.4.2)
 REDIS_TIMEOUT_MS = _int("REDIS_TIMEOUT_MS", 5)

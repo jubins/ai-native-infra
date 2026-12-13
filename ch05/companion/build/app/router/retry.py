@@ -6,6 +6,8 @@ match, publishes the notification. Priority is not raised on this pass: by now
 Orders has already processed the event in offset order.
 """
 import logging
+import signal
+import sys
 import time
 
 from common import bus, config
@@ -20,6 +22,7 @@ RETRY_TIMEOUT_MS = 2000
 
 def run():
     consumer = bus.consumer("route-retry", [config.RETRY_TOPIC])
+    signal.signal(signal.SIGTERM, lambda *_: (consumer.close(), sys.exit(0)))  # leave the group cleanly
     producer = bus.producer()
     tables = CurrentTable()
     while True:

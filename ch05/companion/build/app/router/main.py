@@ -4,6 +4,8 @@ One consumer loop in its own group on orders.confirmed. It writes the audit
 row before it sends anything and commits only after the sends.
 """
 import logging
+import signal
+import sys
 import time
 
 import redis
@@ -77,6 +79,7 @@ def audit_write(event, decision, level, why, version):
 
 def run():
     consumer = bus.consumer("event-router", [config.SOURCE_TOPIC])
+    signal.signal(signal.SIGTERM, lambda *_: (consumer.close(), sys.exit(0)))  # leave the group cleanly
     producer = bus.producer()
     tables, model_work, prior = CurrentTable(), None, PriorOrders()
     log.info("event-router consuming %s", config.SOURCE_TOPIC)

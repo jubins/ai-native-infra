@@ -43,8 +43,14 @@ jobs:
           sleep 5
           ./scripts/send_order_confirmed.sh 5526 --shipping-tier standard \
               --note "Wrong flat number on my account, it is 12B."
-          sleep 8
+          for i in $(seq 1 60); do
+            n=$(docker compose exec -T postgres psql -U platform -d platform -tAc \
+                "SELECT count(*) FROM routing_audit WHERE order_id = '5526'")
+            [ "$n" -ge 1 ] && break; sleep 1
+          done
           ./scripts/show_audit.sh
+          docker compose exec -T kafka kafka-console-consumer.sh --bootstrap-server kafka:9092 \
+              --topic route.retry --from-beginning --timeout-ms 5000 2>/dev/null || true
       - name: Router and Orders logs
         if: always()
         working-directory: ch05/companion/build

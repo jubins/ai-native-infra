@@ -125,7 +125,7 @@ def test_rule_floor_is_never_lowered():
 def test_hints_stop_counting_above_cap():
     hint = routing.Route(topics=["route.fulfillment"], score=0.9, margin=0.3,
                          priority="urgent", category="address_correction")
-    for _ in range(10):
+    for _ in range(config.HINT_CAP_MIN_EVENTS):
         routing.urgent_share.add(True)
     level, why = routing.set_priority(event("x"), hint)
     assert level == "normal" and "capped" in why
@@ -146,3 +146,15 @@ def test_cached_decision_skips_embedding(monkeypatch):
     routing.route_event(event("please use my new postcode SW1"), t)
     monkeypatch.setattr(model, "embed", lambda *a, **k: pytest.fail("embedded twice"))
     routing.route_event(event("Please use my new postcode  SW1"), t)
+
+
+def test_hint_cap_ignores_small_samples():
+    hint = routing.Route(topics=["route.fulfillment"], score=0.9, margin=0.3,
+                         priority="urgent", category="address_correction")
+    routing.urgent_share.add(True)
+    assert routing.set_priority(event("x"), hint) == ("urgent", "hint:address_correction")
+
+
+def test_no_route_keeps_top_two_candidates():
+    d = routing.route_event(event("Thanks for the quick delivery last time"), table())
+    assert d.kind == "no_route" and len(d.candidates) == 2

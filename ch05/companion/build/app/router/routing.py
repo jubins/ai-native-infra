@@ -29,6 +29,8 @@ class Route:
 class NoRoute:
     reason: str
     score: float = 0.0
+    margin: float = None
+    candidates: list = field(default_factory=list)
     topics: list = field(default_factory=list)
     kind: str = "no_route"
 
@@ -79,22 +81,23 @@ def route_event(event, table, *, deadline=None, job="router"):
     except model.EmbeddingUnavailable:
         return Retry(reason="embedding_unavailable")
     best, runner_up = table.nearest(vector, k=2, kind="consumer")
+    top_two = [{"id": m.entry.id, "score": round(m.score, 4)}
+               for m in (best, runner_up) if m.entry is not None]
     if best.entry is None or best.score < config.THRESHOLD:
-        decision = NoRoute(reason="below_threshold", score=round(best.score, 4))
+        decision = NoRoute(reason="below_threshold", score=round(best.score, 4),
+                           margin=round(best.score - runner_up.score, 4), candidates=top_two)
     elif best.score - runner_up.score < config.MARGIN:
         decision = Route(
             topics=[config.SUPPORT_TOPIC], score=round(best.score, 4),
             margin=round(best.score - runner_up.score, 4), category="ambiguous",
-            targets=["support-assistant"],
-            candidates=[{"id": m.entry.id, "score": round(m.score, 4)}
-                        for m in (best, runner_up) if m.entry is not None],
+            targets=["support-assistant"], candidates=top_two,
         )
     else:
         decision = Route(
             topics=list(best.entry.topics), score=round(best.score, 4),
             margin=round(best.score - runner_up.score, 4),
             priority=best.entry.priority, category=best.entry.category,
-            targets=list(best.entry.targets),
+            targets=list(best.entry.targets), candidates=top_two,
         )
     decision_cache.set(key, decision)
     return decision
@@ -114,8 +117,8 @@ class UrgentShare:
         cutoff = time.monotonic() - self._window
         while self._seen and self._seen[0][0] < cutoff:
             self._seen.popleft()
-        if not self._seen:
-            return 0.0
+        if len(self._seen) < config.HINT_CAP_MIN_EVENTS:
+            return 0.0            # too few events in the window for a share to mean anything
         return sum(1 for _, u in self._seen if u) / len(self._seen)
 
 
@@ -126,7 +129,7 @@ def set_priority(event, decision):
     """Listing 5.3: the higher of a rule and a hint; hints are capped."""
     rule = "urgent" if event.value.get("shipping_tier") == "express" else "normal"
     hint = decision.priority if decision.kind == "route" else "normal"
-    capped = urgent_share.value() > config.HINT_CAP_SHARE
+    capped = hint == "urgent" and urgent_share.value() > config.HINT_CAP_SHARE
     if capped:
         hint = "normal"
     level = max(rule, hint, key=RANK.get)

@@ -66,8 +66,15 @@ def ask_model(prompt, *, job, system=None, max_tokens=1024, timeout=None, fallba
         text = "".join(b.get("text", "") for b in data.get("content", []))
         return _parse_json(text, fallback)
     except Exception as exc:
+        detail = type(exc).__name__
+        if isinstance(exc, httpx.HTTPStatusError):
+            try:
+                err = exc.response.json().get("error", {})
+                detail = f"{exc.response.status_code} {err.get('type')}: {err.get('message')}"[:300]
+            except Exception:
+                detail = f"{exc.response.status_code}"
         _record(job, "ask_model", config.MODEL_NAME, None, None,
-                (time.perf_counter() - started) * 1000, False, type(exc).__name__)
+                (time.perf_counter() - started) * 1000, False, detail)
         return fallback
 
 
