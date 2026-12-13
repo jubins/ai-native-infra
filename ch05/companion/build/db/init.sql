@@ -1,6 +1,6 @@
 -- Chapter 5 build schema.
 -- capabilities, route_tables and routing_audit carry over from the semantic
--- gateway build; Listing 5.6 adds routing_audit.source and the consumer kind.
+-- gateway build; Listing 5.4 adds routing_audit.source and the consumer kind.
 
 CREATE TABLE capabilities (
     id            TEXT PRIMARY KEY,
@@ -45,7 +45,7 @@ CREATE TABLE routing_audit (
     candidates    JSONB NOT NULL DEFAULT '[]',
     table_version INTEGER
 );
-ALTER TABLE routing_audit ADD COLUMN source TEXT;  -- topic/partition/offset (Listing 5.6, #D)
+ALTER TABLE routing_audit ADD COLUMN source TEXT;  -- topic/partition/offset (Listing 5.4, #C)
 
 CREATE TABLE unrouted_notes (
     id     BIGSERIAL PRIMARY KEY,
