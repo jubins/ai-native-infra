@@ -1,0 +1,123 @@
+# Chapter 4 build: the gateway with a semantic route (/agent/query), MCP
+# servers for catalog, orders and checkout, and the capability registry.
+# Start with `docker compose up -d --build` (Listing 4.9).
+
+x-app: &app
+  build: ./app
+  env_file:
+    - path: .env
+      required: false
+  restart: unless-stopped
+
+x-no-keys: &no-keys
+  MODEL_API_KEY: ""
+  EMBEDDING_API_KEY: ""
+
+services:
+  # ------------------------------------------------------------ request path
+  gateway:
+    <<: *app
+    command: ["uvicorn", "gateway.main:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      OPS_DATABASE_URL: postgresql://platform:platform@postgres:5432/ops
+      MODEL_API_KEY: ""            # the gateway never calls a language model
+    ports: ["8080:8080"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      mcp-catalog: {condition: service_started}
+      mcp-orders: {condition: service_started}
+      mcp-checkout: {condition: service_started}
+
+  catalog:
+    <<: *app
+    command: ["uvicorn", "services.catalog:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      <<: *no-keys
+      DATABASE_URL: postgresql://platform:platform@postgres:5432/catalog
+    depends_on: {postgres: {condition: service_healthy}}
+
+  orders:
+    <<: *app
+    command: ["uvicorn", "services.orders:app", "--host", "0.0.0.0", "--port", "8003"]
+    environment:
+      <<: *no-keys
+      DATABASE_URL: postgresql://platform:platform@postgres:5432/orders
+    depends_on: {postgres: {condition: service_healthy}}
+
+  checkout:
+    <<: *app
+    command: ["uvicorn", "services.checkout:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      <<: *no-keys
+      DATABASE_URL: postgresql://platform:platform@postgres:5432/checkout
+    depends_on: {postgres: {condition: service_healthy}}
+
+  # ------------------------------------------------------------ MCP servers (Listing 4.8)
+  mcp-catalog:
+    <<: *app
+    command: ["python", "-m", "mcp_servers.catalog"]
+    environment: {<<: *no-keys, PORT: "9001", CATALOG_URL: "http://catalog:8001"}
+    depends_on: [catalog]
+
+  mcp-orders:
+    <<: *app
+    command: ["python", "-m", "mcp_servers.orders"]
+    environment: {<<: *no-keys, PORT: "9002", ORDERS_URL: "http://orders:8003"}
+    depends_on: [orders]
+
+  mcp-checkout:
+    <<: *app
+    command: ["python", "-m", "mcp_servers.checkout"]
+    environment: {<<: *no-keys, PORT: "9003", CHECKOUT_URL: "http://checkout:8002"}
+    depends_on: [checkout]
+
+  # ------------------------------------------------------------ shared infrastructure
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: platform
+      POSTGRES_DB: platform
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # TCP is up only after init.sql has run, so this waits for the schema.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U platform -d ops"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    ports: ["5435:5432"]
+
+  # ------------------------------------------------------------ control plane
+  # The refresher (Listing 4.2) is the only component that calls a language
+  # model. scripts/refresh_route_table.sh runs it once; the `loop` profile runs
+  # it every ten minutes.
+  refresher:
+    <<: *app
+    restart: "no"
+    profiles: ["jobs"]
+    command: ["python", "-m", "refresher.main"]
+    volumes: ["./registry:/registry:ro"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  refresher-loop:
+    <<: *app
+    profiles: ["loop"]
+    command: ["python", "-m", "refresher.main", "--every", "600"]
+    volumes: ["./registry:/registry:ro"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  # Command-line tools: measure_run, rollback and the support assistant.
+  tools:
+    <<: *app
+    restart: "no"
+    profiles: ["jobs"]
+    command: ["python", "-m", "tools.measure_run"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+volumes:
+  pgdata:

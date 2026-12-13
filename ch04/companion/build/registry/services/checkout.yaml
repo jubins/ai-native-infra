@@ -1,0 +1,12 @@
+# registry/services/checkout.yaml, reviewed like code.
+# The target is the read-only list_charges tool, never a /checkout path
+# (Table 4.4): routes under /checkout stay with the checkout team's path rules.
+id:          service:checkout
+kind:        service
+targets:     [checkout.list_charges]
+owner:       checkout
+description: Payment charges and refunds recorded against an order, with
+             amounts, status and when each charge was taken.
+does_not:    Does NOT take payments, issue refunds or change a cart.
+examples:    ["has my refund for order 1230 gone through",
+              "how much was I charged for order 5521", "list the payments on my order"]

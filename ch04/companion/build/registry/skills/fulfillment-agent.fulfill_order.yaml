@@ -1,0 +1,11 @@
+# The fulfill_order skill from the fulfillment agent's Agent Card (Listing 4.4).
+# Kept in the same table as services and tools (section 4.7.2). The gateway's
+# /agent/query route never routes to a skill; A2A delegation is not part of
+# this build, and the card's signature is not fetched or verified here.
+id:          skill:fulfillment-agent.fulfill_order
+kind:        skill
+targets:     [fulfillment-agent.fulfill_order]
+owner:       fulfillment
+description: Ship one confirmed order and return tracking IDs.
+does_not:    Does NOT handle returns, refunds or address changes after dispatch.
+examples:    ["ship order 1234"]

@@ -1,0 +1,12 @@
+# registry/services/orders.yaml, reviewed like code (Figure 4.2).
+# The name, addresses, port and health check stay in the platform's existing
+# service registry; this file adds the capability fields.
+id:          service:orders
+kind:        service
+targets:     [orders.get_order]
+owner:       orders
+description: Order status, items and totals for one customer order. Answers
+             where an order is, what it contains and when it was placed.
+does_not:    Does NOT handle refunds, payments, charges or returns.
+examples:    ["where is my order 1234", "what is the status of order 5521",
+              "what did I buy in order 1230"]

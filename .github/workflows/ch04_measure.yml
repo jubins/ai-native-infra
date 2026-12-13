@@ -1,0 +1,49 @@
+name: ch04_measured_run
+
+# One run with real keys, for the chapter's measured numbers (section 4.7.5).
+# Needs repository secrets MODEL_API_KEY and EMBEDDING_API_KEY.
+# Runs on demand, or on a push to a ch04 branch whose commit message
+# contains [measure], so ordinary pushes spend no API calls.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["j-ch04-**"]
+    paths: ["ch04/**", ".github/workflows/ch04_measure.yml"]
+
+jobs:
+  measure:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[measure]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          EMBEDDING_API_KEY: ${{ secrets.EMBEDDING_API_KEY }}
+        run: |
+          [ -n "$MODEL_API_KEY" ] || { echo "::error::secret MODEL_API_KEY is not set"; exit 1; }
+          [ -n "$EMBEDDING_API_KEY" ] || { echo "::error::secret EMBEDDING_API_KEY is not set"; exit 1; }
+      - name: Write .env from secrets
+        working-directory: ch04/companion/build
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          EMBEDDING_API_KEY: ${{ secrets.EMBEDDING_API_KEY }}
+        run: |
+          ./scripts/setup.sh -q >/dev/null
+          sed -i "s|^MODEL_API_KEY=.*|MODEL_API_KEY=${MODEL_API_KEY}|" .env
+          sed -i "s|^EMBEDDING_API_KEY=.*|EMBEDDING_API_KEY=${EMBEDDING_API_KEY}|" .env
+      - name: Measured run
+        working-directory: ch04/companion/build
+        run: ./scripts/measured_run.sh
+      - name: Fallback check (invalid embedding key)
+        working-directory: ch04/companion/build
+        run: |
+          sed -i "s|^EMBEDDING_API_KEY=.*|EMBEDDING_API_KEY=invalid|" .env
+          docker compose up -d --force-recreate gateway
+          for _ in $(seq 1 60); do curl -sf localhost:8080/health >/dev/null && break; sleep 1; done
+          ./scripts/ask.sh "Why was I charged twice for order 1234?"
+          ./scripts/show_audit.sh
+      - name: Gateway and refresher logs
+        if: always()
+        working-directory: ch04/companion/build
+        run: docker compose logs --no-color gateway 2>/dev/null | grep -v httpx | tail -60
