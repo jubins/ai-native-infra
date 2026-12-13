@@ -67,8 +67,15 @@ def ask_model(prompt, *, schema, job, timeout=None, fallback=None, system=None,
         return answer if isinstance(answer, dict) else fallback
     except Exception as exc:
         _record(job, "ask_model", config.MODEL_NAME, None, None,
-                (time.perf_counter() - started) * 1000, False, type(exc).__name__)
+                (time.perf_counter() - started) * 1000, False, _detail(exc))
         return fallback
+
+
+def _detail(exc):
+    """Status and the start of the error body, so a failed call can be diagnosed."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"http_{exc.response.status_code}: {exc.response.text[:300]}"
+    return type(exc).__name__
 
 
 def _anthropic(prompt, schema, system, max_tokens, timeout):

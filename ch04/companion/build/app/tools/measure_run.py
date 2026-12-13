@@ -42,7 +42,7 @@ def usage():
               f" {f(r['avg_input_tokens'], 7)} {f(r['p50_ms'], 8)} {f(r['max_ms'], 8)}")
     for r in db.query("SELECT job, kind, detail, count(*) AS n FROM model_usage WHERE NOT ok"
                       " GROUP BY job, kind, detail ORDER BY job"):
-        print(f"  failed: {r['job']} {r['kind']} {r['detail']} x{r['n']}")
+        print(f"  failed: {r['job']} {r['kind']} x{r['n']}: {r['detail']}")
     print()
 
 

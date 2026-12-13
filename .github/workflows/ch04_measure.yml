@@ -6,6 +6,11 @@ name: ch04_measured_run
 # contains [measure], so ordinary pushes spend no API calls.
 on:
   workflow_dispatch:
+    inputs:
+      embed_timeout_ms:
+        description: "Override EMBED_TIMEOUT_MS for this run only (empty keeps the chapter's 40 ms)"
+        required: false
+        default: ""
   push:
     branches: ["j-ch04-**"]
     paths: ["ch04/**", ".github/workflows/ch04_measure.yml"]
@@ -32,6 +37,10 @@ jobs:
           ./scripts/setup.sh -q >/dev/null
           sed -i "s|^MODEL_API_KEY=.*|MODEL_API_KEY=${MODEL_API_KEY}|" .env
           sed -i "s|^EMBEDDING_API_KEY=.*|EMBEDDING_API_KEY=${EMBEDDING_API_KEY}|" .env
+          if [ -n "${{ github.event.inputs.embed_timeout_ms }}" ]; then
+            echo "EMBED_TIMEOUT_MS=${{ github.event.inputs.embed_timeout_ms }}" >> .env
+            echo "::notice::EMBED_TIMEOUT_MS overridden to ${{ github.event.inputs.embed_timeout_ms }} for this run"
+          fi
       - name: Measured run
         working-directory: ch04/companion/build
         run: ./scripts/measured_run.sh
