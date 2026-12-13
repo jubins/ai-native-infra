@@ -1,5 +1,5 @@
-# Listing 3.5 The shared error format for a validation failure and a transient failure
-# Reading copy from chapter 3. Runnable version: build/app/contracts/errors.py.
+# Listing 3.5 The shared error format for a validation failure and a transient failure.
+# The runnable version is ../build/app/contracts/errors.py.
 
 HTTP/1.1 422 Unprocessable Content
 { "error_code": "INVALID_DATE_FORMAT",                          #A
@@ -13,7 +13,9 @@ HTTP/1.1 503 Service Unavailable
   "message": "Catalog did not answer within 5 s.",
   "retryable": true, "retry_after_ms": 2000 }                   #D
 
-# #A A stable code that callers match exactly. It does not change between releases or languages.
+# #A A stable code that callers match exactly. It does not change between releases or
+#    languages.
 # #B The type picks the recovery path in table 3.3.
 # #C The field and hint let an agent correct its own request.
-# #D The wait before a retry. Callers that respect it do not pile retries on a struggling service.
+# #D The wait before a retry. Callers that respect it do not pile retries on a
+#    struggling service.

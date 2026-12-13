@@ -12,7 +12,7 @@ request with no model call on the way.
 
 | Piece | Where | Chapter |
 | ----- | ----- | ------- |
-| Catalog contract (OpenAPI 3.1): `search_catalog`, `get_product`, shared `Error` | `build/contracts/catalog/openapi.yaml` | Listing 3.11 |
+| Catalog contract (OpenAPI 3.1): `search_catalog`, `get_product`, shared `Error` | `build/contracts/catalog/openapi.yaml` | Listing 3.12 |
 | Gateway handler: bundle lookup, validation, mapping, shared errors | `build/app/gateway/handler.py` | Listing 3.1 |
 | Shared error format and recovery table | `build/app/contracts/errors.py` | Listing 3.5, Table 3.3 |
 | Field mappings with a safe transform evaluator | `build/app/contracts/mapping.py` | Listing 3.2 |
@@ -101,22 +101,26 @@ their output says nothing about real draft or search quality.
 
 ## Standalone listings
 
-Every numbered listing has a reading copy in `companion/listings/`.
+Every numbered listing in chapter 3 has a file in `companion/listings/`, for
+reading alongside the text. The Python files compile on their own:
+`build_helpers.py` holds a placeholder for each name they use. The files in
+`companion/build/` are the ones that run.
 
-| Listing | File | Runnable version |
-| ------- | ---- | ---------------- |
-| 3.1 | `listing_3_1_gateway_handle.txt` | `build/app/gateway/handler.py` |
-| 3.2 | `listing_3_2_field_mapping.txt` | `build/app/contracts/mapping.py`; unit-test fixture |
-| 3.3 | `listing_3_3_status_parameter.txt` | in the unit-test orders contract |
-| 3.4 | `listing_3_4_orders_overlay.txt` | `build/app/contracts/overlay.py`; unit-test fixture |
-| 3.5 | `listing_3_5_error_format.txt` | `build/app/contracts/errors.py` |
-| 3.6 | `listing_3_6_contract_job.txt` | `build/app/contract_job/job.py` |
-| 3.7 | `listing_3_7_deprecation_signals.txt` | not in the build (orders does not change) |
-| 3.8 | `listing_3_8_agent_client.txt` | `build/app/client/agent_client.py` |
-| 3.9 | `listing_3_9_idempotent_create_order.txt` | not in the build (orders does not change) |
-| 3.10 | `listing_3_10_bulk_cancel.txt` | not in the build (orders does not change) |
-| 3.11 | `listing_3_11_catalog_contract.txt` | `build/contracts/catalog/openapi.yaml` (full file) |
-| 3.12 | `listing_3_12_run_it.txt` | the commands under "Run it" |
+| Listing | File in `companion/listings/` | Runnable version |
+| ------- | ----------------------------- | ---------------- |
+| 3.1 A gateway handler that checks each request against the published contract | `listing_3_1_gateway_handle.py` | `build/app/gateway/handler.py` |
+| 3.2 A published field mapping between two contract versions | `listing_3_2_field_mapping.yaml` | `build/app/contracts/mapping.py` |
+| 3.3 The same orders parameter written loosely and as a semantic contract | `listing_3_3_status_parameter.yaml` | in the unit-test orders contract |
+| 3.4 An overlay that adds agent-facing text to the orders contract | `listing_3_4_orders_overlay.yaml` | `build/app/contracts/overlay.py` |
+| 3.5 The shared error format for a validation failure and a transient failure | `listing_3_5_error_format.http` | `build/app/contracts/errors.py` |
+| 3.6 The contract job that drafts, checks and stages a contract change | `listing_3_6_contract_job.py` | `build/app/contract_job/job.py` |
+| 3.7 Deprecation headers on a response and the changelog entry they link to | `listing_3_7_deprecation_signals.http` | not in the build |
+| 3.8 An agent client that reads the contract and acts on structured errors | `listing_3_8_agent_client.py` | `build/app/client/agent_client.py` |
+| 3.9 Claiming the idempotency key in the same transaction as the order | `listing_3_9_idempotent_create_order.py` | not in the build |
+| 3.10 A bulk cancel that waits for a person to approve it | `listing_3_10_bulk_cancel.http` | not in the build |
+| 3.11 Approval, reversibility and idempotency declared in the Orders contract | `listing_3_11_orders_contract_approval.yaml` | not in the build |
+| 3.12 The catalog search operation in the semantic contract (abridged) | `listing_3_12_catalog_contract.yaml` | `build/contracts/catalog/openapi.yaml` |
+| 3.13 Starting the build and checking the contract at the gateway | `listing_3_13_run_it.sh` | `build/scripts/run_contract_job.sh` |
 
 ## Patterns and maturity (Table 3.7)
 

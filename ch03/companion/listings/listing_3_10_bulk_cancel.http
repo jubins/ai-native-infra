@@ -1,5 +1,5 @@
-# Listing 3.10 A bulk cancel that waits for a person to approve it
-# Reading copy from chapter 3. Not part of the chapter 3 build.
+# Listing 3.10 A bulk cancel that waits for a person to approve it.
+# The chapter 3 build does not include a runnable version.
 
 POST /orders/bulk-cancel
 { "order_ids": ["ord_101", "...", "ord_1100"], "reason": "duplicate import" }
@@ -13,7 +13,9 @@ HTTP/1.1 200 OK
 { "operation_id": "op_77", "status": "executed",
   "cancelled": 1000, "restorable_until": "2026-12-15T00:00:00Z" }  #D
 
-# #A The 202 and the pending state are declared in the contract, so an agent knows a second step is required and does not treat 202 as failure.
+# #A The 202 and the pending state are declared in the contract, so an agent knows a
+#    second step is required and does not treat 202 as failure.
 # #B The summary is what the approver reads. It states scope in counts and dates.
-# #C The approval token belongs to a person. An agent token is rejected on this endpoint.
+# #C The approval token belongs to a person. An agent token is rejected on this
+#    endpoint.
 # #D Cancellations are soft. The orders can be restored until the date shown.

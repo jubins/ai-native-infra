@@ -1,5 +1,5 @@
-# Listing 3.4 An overlay that adds agent-facing text to the orders contract
-# Reading copy from chapter 3. Runnable version: the merge step in build/app/contracts/overlay.py.
+# Listing 3.4 An overlay that adds agent-facing text to the orders contract.
+# The runnable version is ../build/app/contracts/overlay.py.
 
 overlay: 1.0.0
 info: { title: orders agent descriptions, version: "1.4.0" }
@@ -14,5 +14,7 @@ actions:
     update:
       description: "Maximum orders to return. 1 to 50. Default 10."   #B
 
-# #A Targets are JSONPath expressions into the source file. The source file itself is never edited.
-# #B Constraints written in text must match the schema. The merge step checks that 1 and 50 match minimum and maximum.
+# #A Targets are JSONPath expressions into the source file. The source file itself is
+#    never edited.
+# #B Constraints written in text must match the schema. The merge step checks that 1
+#    and 50 match minimum and maximum.

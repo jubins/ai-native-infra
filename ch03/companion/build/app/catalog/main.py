@@ -1,6 +1,6 @@
 """Catalog service: search by meaning with a keyword fallback, and get_product.
 
-search_catalog (Listing 3.11) embeds the shopper's words and ranks products
+search_catalog (Listing 3.12) embeds the shopper's words and ranks products
 by cosine similarity against vectors the index-catalog job wrote ahead of
 time. The response always carries the decision block: strategy, confidence
 and fallback_used. When the embedding call fails or runs past
