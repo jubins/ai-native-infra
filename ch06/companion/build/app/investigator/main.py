@@ -55,9 +55,11 @@ def _next_step_ok(v):
     return None if isinstance(v.get("tool"), str) and isinstance(v.get("args", {}), dict) else "no_tool"
 
 
-def _lines():
+def _lines(since):
+    """Error lines of this episode: from a few minutes before the alert started."""
     return db.query("SELECT service, signature, trace_id, span_id, order_id, at FROM error_logs"
-                    " WHERE at > now() - %s::interval ORDER BY at", (f"{config.WINDOW_MIN} minutes",))
+                    " WHERE at > greatest(%s::timestamptz - interval '5 minutes',"
+                    " now() - %s::interval) ORDER BY at", (since, f"{config.WINDOW_MIN} minutes"))
 
 
 def _short(x, n=2500):
@@ -93,7 +95,7 @@ def investigate(alert):
                 reason = plan.reason
                 break
             if groups is None:                     # group once the model has answered
-                groups = correlate.correlate(_lines(), use_embeddings=True, use_model=True)
+                groups = correlate.correlate(_lines(alert.get("startsAt")), use_embeddings=True, use_model=True)
                 evidence.append({"error_groups": [g.as_dict() for g in groups[:6]]})
             if plan.value["done"]:
                 final = plan.value
@@ -120,7 +122,7 @@ def investigate(alert):
                                    "ms": round((time.perf_counter() - t0) * 1000, 1)})
             evidence.append({"step": step, "tool": name, "args": args, "result": result})
         if groups is None:                         # model never answered: traces and signatures only
-            groups = correlate.correlate(_lines(), use_embeddings=False, use_model=False)
+            groups = correlate.correlate(_lines(alert.get("startsAt")), use_embeddings=False, use_model=False)
         if final is None and reason is None:
             reason = "max_steps"
         return build_candidate(alert, context, groups, final, tool_calls, steps, last_raw,
@@ -134,7 +136,7 @@ def build_candidate(alert, context, groups, final, tool_calls, steps, raw, from_
     floor = severity_floor(alert, config.WINDOW_MIN)
     owners = [context["owners"].get(service, service)]
     alerts = db.query("SELECT DISTINCT fingerprint, alertname FROM alert_history WHERE status = 'firing'"
-                      " AND at > now() - %s::interval", (f"{config.WINDOW_MIN} minutes",))
+                      " AND at > %s::timestamptz - interval '1 minute'", (alert.get("startsAt"),))
     decisions = [r["id"] for r in db.query("SELECT id FROM triage_decisions WHERE at > now() -"
                                            " %s::interval", (f"{config.WINDOW_MIN} minutes",))]
     trace_ids = sorted({t for g in groups[:6] for t in g.trace_ids[:5]})
@@ -175,9 +177,9 @@ def build_candidate(alert, context, groups, final, tool_calls, steps, raw, from_
               "notify": notify, "summary": summary, "source": source})
     p.flush(10)
     names = ", ".join(sorted({a["alertname"] for a in alerts}))
-    db.execute("UPDATE pages SET note = %s WHERE at > now() - %s::interval",
+    db.execute("UPDATE pages SET note = %s WHERE note IS NULL AND at > %s::timestamptz - interval '1 minute'",
                (f"incident candidate {cid} ({severity}): {summary[:200]} Related alerts: {names}",
-                f"{config.WINDOW_MIN} minutes"))
+                alert.get("startsAt")))
     log.info("candidate %s: %s %s owners=%s notify=%s requests=%s source=%s steps=%s",
              cid, service, severity, owners, notify, requests, source, steps)
     return cid
