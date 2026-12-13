@@ -105,12 +105,16 @@ make smoke    # the stack with no keys: every model call falls back
 
 ## Listings
 
+Each listing is the chapter's code as a Python file that compiles on its own; the
+names it uses come from `build_helpers.py`, which points to the module in `build/app/`
+that implements each one.
+
 | Listing | File |
 | ------- | ---- |
-| 6.1 Grouping error lines by trace, then by meaning | `companion/listings/listing_6_1_correlate.txt` |
-| 6.2 A proposed alert rule and the backtest it must pass | `companion/listings/listing_6_2_alert_rule_backtest.txt` |
-| 6.3 The investigation loop | `companion/listings/listing_6_3_investigate.txt` |
-| 6.4 ask_telemetry: a drafted query, checked before it runs | `companion/listings/listing_6_4_ask_telemetry.txt` |
-| 6.5 ask_model with a GenAI span and a usage row | `companion/listings/listing_6_5_ask_model_genai_span.txt` |
-| 6.6 The Orders replay job | `companion/listings/listing_6_6_orders_replay_job.txt` |
+| 6.1 Grouping error lines by trace, then by meaning | `companion/listings/listing_6_1_correlate.py` |
+| 6.2 A proposed alert rule and the backtest it must pass | `companion/listings/listing_6_2_alert_rule_backtest.py` |
+| 6.3 The investigation loop | `companion/listings/listing_6_3_investigate.py` |
+| 6.4 ask_telemetry: a drafted query, checked before it runs | `companion/listings/listing_6_4_ask_telemetry.py` |
+| 6.5 ask_model with a GenAI span and a usage row | `companion/listings/listing_6_5_ask_model_genai_span.py` |
+| 6.6 The Orders replay job | `companion/listings/listing_6_6_orders_replay_job.py` |
 | 6.7 Starting the stack and investigating a failed order | `companion/listings/listing_6_7_run_commands.sh` |
