@@ -1,10 +1,14 @@
-# Listing 1.1 A model in the request path
-# Pseudocode from chapter 1. Runnable version: build/app/gateway/main.py (GATEWAY_MODE=model_in_path, the gateway-in-path service)
+"""Listing 1.1 A model in the request path.
+
+The runnable version is ../build/app/gateway/main.py.
+"""
+from build_helpers import (ask_model, describe, forward)  # noqa: F401
+
 
 def handle_request(request):
     backend = ask_model(                                    #A
-        prompt  = "Which backend should handle this? " + describe(request),
-        timeout = 2000 ms                                   #B
+        prompt="Which backend should handle this? " + describe(request),
+        timeout_s=2                                         #B
     )
     return forward(request, backend)                        #C
 

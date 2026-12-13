@@ -117,15 +117,17 @@ and its latencies are not model latencies.
 
 ## Listings
 
-The chapter's listings are pseudocode. Reading copies are in
-`companion/listings/`. Each one has a runnable version in the build.
+Every numbered listing in chapter 1 has a file in `companion/listings/`, for
+reading alongside the text. The Python files compile on their own:
+`build_helpers.py` holds a placeholder for each name they use. The files in
+`companion/build/` are the ones that run.
 
-| Listing | Reading copy | Runnable version |
-| ------- | ------------ | ---------------- |
-| 1.1 A model in the request path | `listings/listing_1_1_model_in_path.txt` | `build/app/gateway/main.py` `handle_request_in_path` (`gateway-in-path` service) |
-| 1.2 The same decision, moved into the control plane | `listings/listing_1_2_control_plane_routing.txt` | `build/app/control_plane/routing.py` `refresh_routing_table`; `build/app/gateway/main.py` `handle_request` |
-| 1.3 An autoscaler that reasons over context | `listings/listing_1_3_contextual_autoscaler.txt` | `build/app/autoscaler/decide.py`; run `./scripts/run_autoscaler.sh` |
-| 1.4 Anti-pattern: a ranker that learns from its own decisions | `listings/listing_1_4_self_reinforcing_ranker.txt` | `build/app/ranker/loop.py`; run `./scripts/run_ranker.sh` |
+| Listing | File in `companion/listings/` | Runnable version |
+| ------- | ----------------------------- | ---------------- |
+| 1.1 A model in the request path | `listing_1_1_model_in_path.py` | `build/app/gateway/main.py` `handle_request_in_path` (`gateway-in-path` service) |
+| 1.2 The same decision, moved into the control plane | `listing_1_2_control_plane_routing.py` | `build/app/control_plane/routing.py` `refresh_routing_table`; `build/app/gateway/main.py` `handle_request` |
+| 1.3 An autoscaler that reasons over context, with the static rule as its floor | `listing_1_3_contextual_autoscaler.py` | `build/app/autoscaler/decide.py`; run `./scripts/run_autoscaler.sh` |
+| 1.4 Anti-pattern: a ranker that learns from its own decisions | `listing_1_4_self_reinforcing_ranker.py` | `build/app/ranker/loop.py`; run `./scripts/run_ranker.sh` |
 
 `./scripts/calls_per_day.sh` prints section 1.4's call counts: 345,600,000
 model calls a day for Listing 1.1 at 4,000 requests per second, against 288
