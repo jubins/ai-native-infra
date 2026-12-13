@@ -1,9 +1,8 @@
-# registry/consumers/address-correction.yaml, reviewed like code (Listing 5.6)
+# registry/event-types/address-correction.yaml, reviewed like code (Listing 5.4)
 id:          event:address-correction
-kind:        consumer
-targets:     [fulfillment-agent]
-calls:       {topic: route.fulfillment, priority: urgent}
-category:    address_correction
+kind:        event_type
+topic:       orders.address_correction_requested
+priority:    urgent
 description: Delivery notes that correct the address or delivery
              details of a confirmed order before dispatch.
 does_not:    Does NOT cover returns, refunds or changes after dispatch.

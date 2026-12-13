@@ -1,15 +1,28 @@
 name: ch05_measured_run
 
-# Manual run with real keys, for the chapter's measured numbers.
+# One run with real keys, for the chapter's measured numbers (section 5.6.4).
 # Needs repository secrets MODEL_API_KEY and EMBEDDING_API_KEY.
+# Runs on demand, or on a push to a ch05 branch whose commit message
+# contains [measure], so ordinary pushes spend no API calls.
 on:
   workflow_dispatch:
+  push:
+    branches: ["j-ch05-**"]
+    paths: ["ch05/**", ".github/workflows/ch05_measure.yml"]
 
 jobs:
   measure:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[measure]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check secrets
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          EMBEDDING_API_KEY: ${{ secrets.EMBEDDING_API_KEY }}
+        run: |
+          [ -n "$MODEL_API_KEY" ] || { echo "::error::secret MODEL_API_KEY is not set"; exit 1; }
+          [ -n "$EMBEDDING_API_KEY" ] || { echo "::error::secret EMBEDDING_API_KEY is not set"; exit 1; }
       - name: Write .env from secrets
         working-directory: ch05/companion/build
         env:
@@ -22,3 +35,23 @@ jobs:
       - name: Measured run
         working-directory: ch05/companion/build
         run: ./scripts/measured_run.sh
+      - name: Fallback check (invalid embedding key)
+        working-directory: ch05/companion/build
+        run: |
+          sed -i "s|^EMBEDDING_API_KEY=.*|EMBEDDING_API_KEY=invalid|" .env
+          docker compose up -d --force-recreate event-router
+          sleep 5
+          ./scripts/send_order_confirmed.sh 5526 --shipping-tier standard \
+              --note "Wrong flat number on my account, it is 12B."
+          for i in $(seq 1 60); do
+            n=$(docker compose exec -T postgres psql -U platform -d platform -tAc \
+                "SELECT count(*) FROM routing_audit WHERE order_id = '5526'")
+            [ "$n" -ge 1 ] && break; sleep 1
+          done
+          ./scripts/show_audit.sh
+          docker compose exec -T kafka kafka-console-consumer.sh --bootstrap-server kafka:9092 \
+              --topic orders.notes.retry --from-beginning --timeout-ms 5000 2>/dev/null || true
+      - name: Router and Orders logs
+        if: always()
+        working-directory: ch05/companion/build
+        run: docker compose logs --no-color event-router orders refresher 2>/dev/null | grep -v httpx | tail -60

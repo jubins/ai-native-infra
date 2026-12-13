@@ -1,5 +1,5 @@
 # Chapter 5 build: semantic event router and enrichment pipeline.
-# Start with `docker compose up -d --build` (Listing 5.8).
+# Start with `docker compose up -d --build` (Listing 5.6).
 
 x-app: &app
   build: ./app
@@ -50,7 +50,7 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        for t in orders.confirmed:3 orders.confirmed.urgent:3 route.fulfillment:1 route.support:1 route.returns:1 route.retry:1 events.patterns:1; do
+        for t in orders.confirmed:3 orders.confirmed.urgent:3 orders.address_correction_requested:3 orders.return_requested:1 orders.billing_issue_reported:1 orders.note_needs_review:1 orders.notes.retry:1 fulfillment.results:1 fulfillment.failed:1 events.patterns:1; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
             --topic "$${t%%:*}" --partitions "$${t##*:}" --replication-factor 1
         done
@@ -93,6 +93,13 @@ services:
     environment:
       <<: *app-env
       MODEL_API_KEY: ""
+
+  fulfillment-agent:
+    <<: *app
+    command: ["python", "-m", "agent.main"]
+    environment:
+      <<: *app-env
+      EMBEDDING_API_KEY: ""          # the agent reads orders and asks the model; it embeds nothing
 
   orders:
     <<: *app

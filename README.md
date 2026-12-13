@@ -103,7 +103,7 @@ See [ch03/README.md](ch03/README.md) for the full listing index and the keyless 
 
 ### Chapter 5 — Event-Driven Architecture
 
-> Adds a semantic event router beside `orders.confirmed`: delivery notes matched against the route table, a priority that rules set and a match can only raise, enrichment on notifications, and a fallback to plain topic delivery.
+> Adds a semantic event router beside `orders.confirmed`: delivery notes matched against reviewed event types and published as derived events, an agent that consumes them, a priority that rules set and a match can only raise, and a fallback to plain topic delivery.
 
 ```bash
 cd ch05/companion/build

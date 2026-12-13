@@ -1,8 +1,7 @@
-id:          event:billing-support
-kind:        consumer
-targets:     [support-assistant]
-calls:       {topic: route.support, priority: normal}
-category:    billing_issue
+id:          event:billing-issue
+kind:        event_type
+topic:       orders.billing_issue_reported
+priority:    normal
 description: Delivery notes that report a payment, charge or billing
              problem with a confirmed order, or ask to cancel it for a refund.
 does_not:    Does NOT cover address changes or requests to return an item.

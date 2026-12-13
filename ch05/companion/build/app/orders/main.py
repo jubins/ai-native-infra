@@ -6,6 +6,8 @@ started is skipped. When urgent lag passes L2 the normal lane pauses, for at
 most the policy's pause cap; a paused partition stays assigned.
 """
 import logging
+import signal
+import sys
 import time
 
 from common import bus, config, db
@@ -47,6 +49,7 @@ def drain(consumer, lane, max_records):
 def run():
     urgent = bus.consumer("orders-urgent", [config.URGENT_TOPIC])
     normal = bus.consumer("orders", [config.SOURCE_TOPIC])     # the group Orders always had
+    signal.signal(signal.SIGTERM, lambda *_: (urgent.close(), normal.close(), sys.exit(0)))
     paused_since = None
     urgent_batches = 0
     while True:
