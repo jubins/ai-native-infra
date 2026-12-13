@@ -7,8 +7,13 @@ cd "$(dirname "$0")/.."
 docker compose down -v >/dev/null 2>&1 || true
 docker compose up -d --build
 ./scripts/refresh_route_table.sh
+./scripts/measure_run.sh
+# Give low-tier embedding accounts (a few requests a minute) time to reset,
+# so the router's calls below are not rate-limited.
+sleep "${RATE_LIMIT_PAUSE_S:-65}"
 ./scripts/send_order_confirmed.sh 5521 --shipping-tier standard \
     --note "Wrong flat number on my account, it is 12B."
+sleep "${BETWEEN_EVENTS_S:-21}"
 ./scripts/send_order_confirmed.sh 5525 --shipping-tier standard \
     --note "Cancel this, I ordered the wrong size"
 ./scripts/send_order_confirmed.sh 5522 --shipping-tier standard

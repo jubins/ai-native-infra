@@ -120,15 +120,31 @@ def _call_provider(texts, input_type, timeout_s):
     return [row["embedding"] for row in rows], tokens
 
 
-def embed(texts, *, job, input_type="query", timeout_ms=None, retries=0, deadline=None):
+def _retry_after(exc):
+    if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
+        try:
+            return float(exc.response.headers.get("retry-after", 21))
+        except ValueError:
+            return 21.0
+    return None
+
+
+def embed(texts, *, job, input_type="query", timeout_ms=None, retries=0, deadline=None,
+          wait_on_rate_limit_s=0):
     """Embed a list of texts in one provider call, with timeout and retries.
 
     `deadline` is a time.monotonic() value; no attempt starts after it, and an
     attempt's timeout is cut so it cannot run past it (the router's hold cap).
+    `wait_on_rate_limit_s` lets a control-plane job wait out HTTP 429 responses
+    (low-tier embedding accounts allow a few requests a minute). The router
+    passes 0: on its path a rate limit is a failure and the note goes to retry.
     """
     timeout_ms = timeout_ms or config.EMBED_TIMEOUT_MS
     last = None
-    for _attempt in range(retries + 1):
+    waited = 0.0
+    attempt = 0
+    while attempt < retries + 1:
+        attempt += 1
         budget = timeout_ms / 1000
         if deadline is not None:
             budget = min(budget, deadline - time.monotonic())
@@ -142,6 +158,12 @@ def embed(texts, *, job, input_type="query", timeout_ms=None, retries=0, deadlin
             return vectors
         except Exception as exc:
             last = exc
+            pause = _retry_after(exc)
+            detail = "rate_limited" if pause is not None else type(exc).__name__
             _record(job, "embed", config.EMBEDDING_MODEL, None, None,
-                    (time.perf_counter() - started) * 1000, False, type(exc).__name__)
+                    (time.perf_counter() - started) * 1000, False, detail)
+            if pause is not None and waited + pause <= wait_on_rate_limit_s:
+                time.sleep(pause)
+                waited += pause
+                attempt -= 1          # a rate-limit wait is not a failed attempt
     raise EmbeddingUnavailable(str(last) if last else "deadline passed")

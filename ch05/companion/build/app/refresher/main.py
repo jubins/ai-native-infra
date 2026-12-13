@@ -90,7 +90,7 @@ def run():
     for e in entries:                      # one embedding call per entry
         texts = [e["description"]] + e["examples"]
         e["vectors"] = model.embed(texts, job="refresher", input_type="document",
-                                   timeout_ms=30000, retries=1)
+                                   timeout_ms=30000, retries=1, wait_on_rate_limit_s=300)
 
     unrouted = [r["note"] for r in db.query(
         "SELECT DISTINCT o.note FROM unrouted_notes o ORDER BY o.note LIMIT 200")]
