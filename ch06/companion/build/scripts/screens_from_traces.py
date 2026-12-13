@@ -1,13 +1,15 @@
 """Re-render the Jaeger figures from saved trace JSON, without rerunning the stack.
 
-Starts from a running Jaeger (docker run -p 16686:16686 jaegertracing/jaeger:2.22.0),
-loads each file in ../screenshots/traces/ through the UI's JSON upload, widens the
+Starts from a running Jaeger (docker run -p 16686:16686 -p 4318:4318 jaegertracing/jaeger:2.22.0),
+replays each file in ../screenshots/traces/ into it over OTLP with its original
+IDs and timestamps, opens the trace, widens the
 span-name column and saves a print-sized PNG (5.2 in at 300 dpi, UI text near 7 pt)
 plus the row positions used for annotations.
 """
 import json
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -40,6 +42,46 @@ def widen(page):
     return False
 
 
+def _value(v):
+    if isinstance(v, bool):
+        return {"boolValue": v}
+    if isinstance(v, int):
+        return {"intValue": str(v)}
+    if isinstance(v, float):
+        return {"doubleValue": v}
+    return {"stringValue": str(v)}
+
+
+KINDS = {"internal": 1, "server": 2, "client": 3, "producer": 4, "consumer": 5}
+
+
+def replay(trace):
+    """Jaeger JSON -> OTLP JSON, posted to Jaeger's OTLP receiver."""
+    by_service = {}
+    for sp in trace["spans"]:
+        service = trace["processes"][sp["processID"]]["serviceName"]
+        tags = {t["key"]: t["value"] for t in sp.get("tags", [])}
+        parent = next((r["spanID"] for r in sp.get("references", []) if r["refType"] == "CHILD_OF"), "")
+        status = {}
+        if tags.get("otel.status_code") == "ERROR" or tags.get("error") is True:
+            status = {"code": 2, "message": tags.get("otel.status_description", "")}
+        attrs = [{"key": k, "value": _value(v)} for k, v in tags.items()
+                 if k not in ("span.kind", "otel.status_code", "otel.status_description", "error",
+                              "internal.span.format", "otel.scope.name")]
+        by_service.setdefault(service, []).append({
+            "traceId": sp["traceID"], "spanId": sp["spanID"], "parentSpanId": parent,
+            "name": sp["operationName"], "kind": KINDS.get(tags.get("span.kind"), 1),
+            "startTimeUnixNano": str(sp["startTime"] * 1000),
+            "endTimeUnixNano": str((sp["startTime"] + sp["duration"]) * 1000),
+            "attributes": attrs, "status": status})
+    body = {"resourceSpans": [{"resource": {"attributes": [
+        {"key": "service.name", "value": {"stringValue": svc}}]},
+        "scopeSpans": [{"spans": spans}]} for svc, spans in by_service.items()]}
+    req = urllib.request.Request("http://localhost:4318/v1/traces", data=json.dumps(body).encode(),
+                                 headers={"content-type": "application/json"})
+    urllib.request.urlopen(req).read()
+
+
 def rows(page):
     out = []
     for el in page.locator(".span-row").all():
@@ -59,13 +101,10 @@ def main():
         for f in sorted(TRACES.glob("trace_*.json")):
             name = "jaeger_" + f.stem.removeprefix("trace_")
             tid = json.loads(f.read_text())["data"][0]["traceID"]
-            page.goto("http://localhost:16686/search", wait_until="load")
-            time.sleep(2)
-            page.get_by_text("JSON File", exact=True).first.click()
-            page.locator('input[type="file"]').first.set_input_files(str(f))
+            replay(json.loads(f.read_text())["data"][0])
             time.sleep(3)
-            page.locator(f'a[href*="{tid}"]').first.click()
-            time.sleep(4)
+            page.goto(f"http://localhost:16686/trace/{tid}", wait_until="load")
+            time.sleep(5)
             widen(page)
             positions[name] = rows(page)
             page.screenshot(path=str(OUT / f"{name}.png"), full_page=True)
