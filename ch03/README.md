@@ -2,177 +2,157 @@
 
 [![ch03_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch03.yml)
 
-Companion code for chapter 3 of *AI-Native Infrastructure*.
+Companion code for chapter 3 of *AI-Native Infrastructure*: a semantic
+contract for the catalog service. A contract job in the control plane drafts
+the agent-facing overlay with one model call, code checks the draft, a person
+approves it, and the gateway enforces the published contract bundle on every
+request with no model call on the way.
 
-## How this relates to chapter 2
+## What the build adds
 
-Chapter 2 built a skeleton platform: a gateway routing to three services
-(catalog, checkout, orders) backed by a single Postgres instance. The catalog
-used a plain ILIKE search — intentionally limited.
+| Piece | Where | Chapter |
+| ----- | ----- | ------- |
+| Catalog contract (OpenAPI 3.1): `search_catalog`, `get_product`, shared `Error` | `build/contracts/catalog/openapi.yaml` | Listing 3.11 |
+| Gateway handler: bundle lookup, validation, mapping, shared errors | `build/app/gateway/handler.py` | Listing 3.1 |
+| Shared error format and recovery table | `build/app/contracts/errors.py` | Listing 3.5, Table 3.3 |
+| Field mappings with a safe transform evaluator | `build/app/contracts/mapping.py` | Listing 3.2 |
+| Overlay merge step (text only, constraints in text must match the schema) | `build/app/contracts/overlay.py` | Section 3.3.2, Listing 3.4 |
+| Change classes computed by code | `build/app/contracts/diff.py` | Table 3.4 |
+| Contract job: diff, `ask_model`, `check_draft`, replay, `open_review` | `build/app/contract_job/job.py` | Listing 3.6 |
+| Replay of recorded requests (7 days, personal data removed) | `build/app/contract_job/replay.py`, `build/app/gateway/recorder.py` | Section 3.4.3 |
+| Approval, publish, rollback; last good bundle | `build/app/contract_job/publish.py`, `build/app/contracts/bundle.py` | Section 3.4.3 |
+| Local review UI (stands in for the pull request) | `build/app/review/main.py`, port 8090 | Section 3.6.4 |
+| Search by meaning with a keyword fallback and the `decision` block | `build/app/catalog/main.py` | Sections 3.3.4, 3.6.2 |
+| Agent client that reads the contract and acts on structured errors | `build/app/client/agent_client.py` | Listing 3.8 |
+| Decision record and guardrails | `build/adr/ADR-008-contract-evolution.md` | Table 3.6 |
 
-Chapter 3 upgrades the catalog service and adds a new orders service with
-patterns that make both APIs usable by autonomous consumers. The `build/`
-folder here replaces the chapter 2 skeleton: you bring down the chapter 2
-stack and bring this one up instead.
+Unchanged: checkout and orders run as they did in chapter 2. Until the first
+bundle is published, the gateway forwards every request without checks, as
+the chapter 2 gateway did.
 
-What changed from the chapter 2 catalog:
+## Run it (section 3.6.4)
 
-| What | Chapter 2 | Chapter 3 |
-| ---- | --------- | --------- |
-| Error responses | `{"error": "not found"}` | Five-field structured envelope (Listing 3.16) |
-| Search response | bare list of products | Confidence-carrying `decision` block (Listing 3.19) |
-| OpenAPI spec | none | Complete OpenAPI 3.1 spec served at `/openapi.json` (Listing 3.15) |
-| Product descriptions | static text only | AI-generated via Gemini with static fallback (Listings 3.17–3.18) |
-
-What is new in chapter 3:
-
-- **Orders service** — `POST /orders` with idempotency keys (Listing 3.20), its own Postgres instance, and a machine-readable changelog (section 3.7.6).
-- The gateway and checkout services from chapter 2 are not used in this chapter — the focus is the catalog–orders pair and the contract patterns between them.
-
-> **To run:** bring down the chapter 2 stack first (`cd ch02/companion/build && docker compose down`), then follow Setup below.
-
-## Setup
-
-A Gemini API key is optional — the `/describe` endpoint falls back gracefully without one.
-
-```bash
-cd ch03/companion/build
-
-# Copy the example env file and add your Gemini key (optional)
-cp .env.example .env
-# edit .env and set GEMINI_API_KEY=your-key-here
-
-make up      # build + start postgres (catalog), postgres (orders), catalog, orders
-make smoke   # run all seven smoke tests from Listing 3.21
-make down    # stop the services
-```
-
-The catalog service listens on `http://localhost:8080`.
-The orders service listens on `http://localhost:8081`.
-Catalog Postgres is exposed on `5432`; orders Postgres on `5433`.
-
-Requirements: Docker and Docker Compose, `curl` and (recommended) `jq`, `uuidgen`
-(pre-installed on macOS; `sudo apt install uuid-runtime` on Linux),
-and Python 3.10+ if you want to run pytest locally.
-
-> **Note:** the `describe.py` endpoint (Listing 3.17) calls Gemini to generate
-> product descriptions. It implements the same bounded-intelligence envelope
-> introduced in chapter 2 (appendix A) — try the LLM, fall back to a static
-> template on any failure — but does so inline rather than importing
-> `ch02_setup.py`. The build services are self-contained Docker images; their
-> dependencies live in `build/catalog/requirements.txt` and
-> `build/orders/requirements.txt`, not in `appendix_a/`.
-
-## Structure
-
-```
-ch03/companion/
-├── listings/     # standalone concept listings (3.1–3.14)
-└── build/        # runnable platform (section 3.7, Listings 3.15–3.21)
-    ├── catalog/
-    ├── orders/
-    └── tests/
-```
-
-## Standalone listings (sections 3.2–3.6)
-
-These files are illustrative — they show the JSON, YAML, or shell commands
-discussed in each section. Read them alongside the chapter text; they do not
-need to be executed (except `listing_3_5_discovery_calls.sh`, which is runnable
-against a live stack).
-
-| Listing | File | Description |
-| ------- | ---- | ----------- |
-| 3.1 | `listings/listing_3_1_tool_definition.json` | Self-describing tool an agent can use without coordination |
-| 3.2 | `listings/listing_3_2_error_response_compared.json` | Opaque vs. recoverable error format |
-| 3.3 | `listings/listing_3_3_catalog_openapi_compared.yaml` | Loose vs. complete OpenAPI declaration |
-| 3.4 | `listings/listing_3_4_orders_descriptions_compared.yaml` | Insufficient vs. sufficient descriptions |
-| 3.5 | `listings/listing_3_5_discovery_calls.sh` | Runtime schema discovery (REST, GraphQL, gRPC) |
-| 3.6 | `listings/listing_3_6_order_response_compared.txt` | Field-varying vs. deterministic response shape |
-| 3.7 | `listings/listing_3_7_order.proto` | Deterministic response shape in gRPC/proto3 |
-| 3.8 | `listings/listing_3_8_error_envelope.json` | Five-field error envelope (422 validation + 503 server error) |
-| 3.9 | `listings/listing_3_9_error_extensions.json` | Five-field envelope inside a GraphQL `extensions` object |
-| 3.10 | `listings/listing_3_10_search_response_with_confidence.json` | Confidence-carrying search response |
-| 3.11 | `listings/listing_3_11_idempotent_post.txt` | Write with idempotency key + replay |
-| 3.12 | `listings/listing_3_12_recoverable_writes.txt` | Soft delete + approval checkpoint |
-| 3.13 | `listings/listing_3_13_deprecation_in_openapi.yaml` | Two-stage field rename in OpenAPI |
-| 3.14 | `listings/listing_3_14_changelog_machine.json` | Machine-readable changelog format |
-
-## Build listings — platform upgrade (section 3.7)
-
-These listings form the running stack. Together they turn the chapter 2 catalog
-into a service whose contract carries enough information that an autonomous
-consumer can use it correctly with no external coordination, recognise when a
-response is uncertain, and recover from errors without human intervention.
-
-| Listing | File | Description |
-| ------- | ---- | ----------- |
-| 3.15 | `build/catalog/openapi.yaml` | Complete OpenAPI 3.1 specification |
-| 3.16 | `build/catalog/errors.py` | Structured-error middleware |
-| 3.17 | `build/catalog/describe.py` | AI-powered description endpoint (Gemini + fallback) |
-| 3.18 | `build/catalog/main.py` | `/describe` route handler |
-| 3.19 | `build/catalog/main.py` | Confidence-carrying search response |
-| 3.20 | `build/orders/idempotency.py` | Idempotency store for POST /orders |
-| 3.21 | `build/listing_3_21_smoke_tests.sh` | Seven smoke tests covering all patterns |
-
-To bring it up:
+Prerequisites: Docker with Compose, a model API key (Claude by default) and an
+embedding API key (Voyage AI by default; OpenAI also supported).
 
 ```bash
 cd ch03/companion/build
-cp .env.example .env          # add GEMINI_API_KEY=your-key-here (optional)
-make up
-make smoke
+cp .env.example .env        # set MODEL_API_KEY and EMBEDDING_API_KEY
+
+docker compose up -d --build
+./scripts/run_contract_job.sh catalog
+curl -si "localhost:8080/catalog/search?q=a"
 ```
 
-> **What this builds:** an upgraded catalog service and a new orders service, each with its own
-> Postgres instance. The catalog adds structured errors, confidence-carrying search, and
-> AI-generated descriptions. The orders service adds idempotency and a machine-readable
-> changelog. Both services expose complete OpenAPI 3.1 specs. Redis and Kafka from the
-> chapter 2 skeleton are not included — this stack focuses on the catalog–orders contract pair.
+The contract job prints a review link. Open http://localhost:8090, approve the
+review to publish bundle 1 (or run `./scripts/approve_review.sh latest`), and
+wait a few seconds for the gateway's next refresh. The curl then returns a 422
+with `type: validation_error`, `field: q` and a hint that names the
+two-character minimum, and the catalog service never sees the request.
 
-## What the smoke tests demonstrate
-
-Each call in `listing_3_21_smoke_tests.sh` corresponds to a pattern from the chapter:
-
-| # | Call | Pattern |
-| - | ---- | ------- |
-| 1 | `GET /openapi.json` | Pattern 3 — schema discovery at runtime |
-| 2 | `GET /catalog/search?q=jacket` | Pattern 6 — confidence-carrying response |
-| 3 | `GET /catalog/search?q=` | Pattern 5 — structured error (framework path) |
-| 4 | `GET /catalog/products/p_999` | Pattern 5 — structured error (application path) |
-| 5 | `POST /orders` × 2, same key | Pattern 7 — idempotency replay |
-| 6 | `POST /catalog/products/p_001/describe` | Pattern 6 + section 3.7.3 — AI description with decision block |
-| 7 | `POST /catalog/products/p_999/describe` | Pattern 5 + section 3.7.2 — error middleware on AI route |
-
-## The AI-powered description endpoint (section 3.7.3)
-
-`POST /catalog/products/{product_id}/describe` calls Gemini to generate a
-natural-language product description. It has two paths:
-
-- **LLM path** — Gemini responds and passes the length check: `decision.strategy` is
-  `llm_generated`, `decision.confidence` is `0.91`, `decision.fallback_used` is `false`.
-- **Fallback path** — any failure (network error, quota, short response): falls back to
-  a static template, `decision.fallback_used` is `true`. The caller always gets a
-  usable description.
-
-Without `GEMINI_API_KEY` set, the endpoint always takes the fallback path — the
-rest of the stack works normally.
-
-## The orders service and idempotency (section 3.7.5)
-
-`POST /orders` requires an `Idempotency-Key` header (a client-generated UUID).
-The server stores the key and response in a Postgres table; any retry with the
-same key returns the stored response with `Idempotent-Replay: true` without
-creating a duplicate order.
-
-The orders service also publishes a machine-readable changelog at
-`orders/changelog.json` (section 3.7.6), structured so an agent can determine
-exactly what changed at each version without parsing prose release notes.
-
-## Running pytest
+For a query with a space, let curl encode it:
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r build/catalog/requirements.txt
-cd build && make up && make test
+curl -s -G localhost:8080/catalog/search --data-urlencode "q=wool jacket"
 ```
+
+The answer carries results and a `decision` block. Then:
+
+```bash
+./scripts/agent_call.sh search_catalog q=a --goal "warm wool jacket"   # Listing 3.8
+./scripts/show_audit.sh      # reviews, bundles and the bundle pointer
+./scripts/measure_run.sh     # tokens and latency of every model call, gateway timings
+```
+
+Calls per run:
+
+- Stack start: one embedding call (index-catalog embeds every product).
+- Each contract job run: one `ask_model` call.
+- Each catalog search: one embedding call for the query.
+- Each agent self-correction: one `ask_model` call.
+- The gateway makes no model calls. Its container, the catalog's and the
+  review UI's all start with `MODEL_API_KEY` blanked.
+
+**Fallback check:** set `MODEL_API_KEY` to an invalid value in `.env` and run
+`./scripts/run_contract_job.sh catalog --base none`. The review opens with the
+note "no draft, write by hand", and the gateway keeps serving bundle 1. Without
+`--base none` the job diffs against bundle 1, finds no change and opens nothing,
+as Listing 3.6 does for an empty diff.
+
+**Measured run** for the chapter's numbers: `./scripts/measured_run.sh` starts
+a fresh stack, runs and approves the contract job, sends 200 valid and 50
+invalid searches through the gateway, makes one agent call, and prints the audit
+trail and the usage report. The usage report includes the gateway's
+contract-check time (p50 and p95) for section 3.2.1. The `ch03_measured_run`
+workflow does the same on GitHub with the repository secrets `MODEL_API_KEY` and
+`EMBEDDING_API_KEY`; it runs on demand or on a push whose commit message contains
+`[measure]`.
+
+## Without keys
+
+```bash
+make test     # unit tests, no services
+make smoke    # the full stack on the deterministic fake model and embedder (what CI runs)
+```
+
+The `fake` model returns a deterministic draft built from the diff, and the
+`fake` embedder is a bag-of-words hash. They keep CI keyless and repeatable, and
+their output says nothing about real draft or search quality.
+
+## Standalone listings
+
+Every numbered listing has a reading copy in `companion/listings/`.
+
+| Listing | File | Runnable version |
+| ------- | ---- | ---------------- |
+| 3.1 | `listing_3_1_gateway_handle.txt` | `build/app/gateway/handler.py` |
+| 3.2 | `listing_3_2_field_mapping.txt` | `build/app/contracts/mapping.py`; unit-test fixture |
+| 3.3 | `listing_3_3_status_parameter.txt` | in the unit-test orders contract |
+| 3.4 | `listing_3_4_orders_overlay.txt` | `build/app/contracts/overlay.py`; unit-test fixture |
+| 3.5 | `listing_3_5_error_format.txt` | `build/app/contracts/errors.py` |
+| 3.6 | `listing_3_6_contract_job.txt` | `build/app/contract_job/job.py` |
+| 3.7 | `listing_3_7_deprecation_signals.txt` | not in the build (orders does not change) |
+| 3.8 | `listing_3_8_agent_client.txt` | `build/app/client/agent_client.py` |
+| 3.9 | `listing_3_9_idempotent_create_order.txt` | not in the build (orders does not change) |
+| 3.10 | `listing_3_10_bulk_cancel.txt` | not in the build (orders does not change) |
+| 3.11 | `listing_3_11_catalog_contract.txt` | `build/contracts/catalog/openapi.yaml` (full file) |
+| 3.12 | `listing_3_12_run_it.txt` | the commands under "Run it" |
+
+## Patterns and maturity (Table 3.7)
+
+| Pattern | Maturity | In this build |
+| ------- | -------- | ------------- |
+| Complete contract with what, when and what-not descriptions | Proven | `contracts/catalog/openapi.yaml` |
+| Shared structured errors | Proven | gateway and catalog |
+| Idempotency keys and soft, approved bulk writes | Proven | Listings 3.9 and 3.10 only |
+| Overlay drafted by a model | Emerging | contract job, merge-step checks, review |
+| Mapping drafted by a model, checked by replay | Emerging | contract job and replay; exercised in unit tests |
+| `decision` block on probabilistic endpoints | Emerging | `search_catalog` |
+| Intent operations described for agents | Experimental | not in the build |
+
+## Values the chapter leaves open
+
+These have defaults here and can be changed in `.env`:
+
+| Setting | Default | Why it is needed |
+| ------- | ------- | ---------------- |
+| `BUNDLE_REFRESH_S` | 5 | how often the gateway checks the bundle pointer |
+| `SEARCH_EMBED_TIMEOUT_MS` | 300 | how long a search waits for the query embedding before keyword search answers |
+| Error codes for each validation failure | `VALUE_TOO_SHORT`, `VALUE_TOO_LONG`, `MISSING_PARAMETER`, `INVALID_ENUM_VALUE`, `OUT_OF_RANGE`, `INVALID_TYPE`, `MISSING_FIELD`, `INVALID_FORMAT`, `UNKNOWN_OPERATION` | the chapter names `INVALID_DATE_FORMAT`, which is used as written |
+
+The search confidence threshold is the caller's: the catalog reports the
+score, and a caller compares it with a threshold set from its own labeled
+examples.
+
+## Dev-stack limits
+
+- The review UI stands in for a pull request: approving a review is the
+  merge. Breaking changes need a named approver; additive ones are recorded
+  as `checks-passed` when no name is given.
+- Replay sends recorded requests to the running service, not to a separate
+  test environment holding the new version.
+- The gateway reads bundles from the same Postgres instance the services use,
+  as the `platform` user.
+- The bulk-cancel approval flow, idempotent `POST /orders` and deprecation
+  headers (Listings 3.7, 3.9, 3.10) belong to orders, which this build does
+  not change.

@@ -1,11 +1,13 @@
-"""Second pass over route.retry (section 5.3.1 and Listing 5.7, #D).
+"""Second pass over orders.notes.retry (Listing 5.1, #C).
 
 A retry message carries only the source position. This worker reads the note
 back from orders.confirmed, matches it again with a longer timeout and, on a
-match, publishes the notification. Priority is not raised on this pass: by now
+match, publishes the derived event. Priority is not raised on this pass: by now
 Orders has already processed the event in offset order.
 """
 import logging
+import signal
+import sys
 import time
 
 from common import bus, config
@@ -20,6 +22,7 @@ RETRY_TIMEOUT_MS = 2000
 
 def run():
     consumer = bus.consumer("route-retry", [config.RETRY_TOPIC])
+    signal.signal(signal.SIGTERM, lambda *_: (consumer.close(), sys.exit(0)))  # leave the group cleanly
     producer = bus.producer()
     tables = CurrentTable()
     while True:

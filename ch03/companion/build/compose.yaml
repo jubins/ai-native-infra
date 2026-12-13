@@ -1,0 +1,130 @@
+# Chapter 3 build: a semantic contract for the catalog service (section 3.6).
+# Start with `docker compose up -d --build` (Listing 3.12). Copy .env.example
+# to .env first and add MODEL_API_KEY and EMBEDDING_API_KEY.
+#
+# Request path: gateway -> catalog | checkout | orders. The gateway enforces
+# the published contract bundle and has no model key.
+# Control plane: index-catalog (embeddings, at start), contract-job (one
+# ask_model call per run), review-ui (approve -> publish a bundle).
+
+x-app: &app
+  build: ./app
+  env_file:
+    - path: .env
+      required: false
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  # ------------------------------------------------------------ request path
+  gateway:
+    <<: *app
+    command: ["uvicorn", "gateway.main:app", "--host", "0.0.0.0", "--port", "8080",
+              "--log-level", "warning"]
+    environment:
+      SERVICE_NAME: gateway
+      MODEL_API_KEY: ""            # the gateway never calls a model (Table 3.6)
+      EMBEDDING_API_KEY: ""
+    ports: ["8080:8080"]
+    restart: unless-stopped
+
+  catalog:
+    <<: *app
+    command: ["uvicorn", "catalog.main:app", "--host", "0.0.0.0", "--port", "8001",
+              "--log-level", "warning"]
+    environment:
+      SERVICE_NAME: catalog
+      MODEL_API_KEY: ""            # search embeds the query; it never calls ask_model
+    volumes: ["./contracts:/contracts:ro"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      index-catalog:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Unchanged from chapter 2 ("Checkout and orders do not change in this build").
+  checkout:
+    <<: *app
+    command: ["uvicorn", "checkout.main:app", "--host", "0.0.0.0", "--port", "8002",
+              "--log-level", "warning"]
+    environment:
+      SERVICE_NAME: checkout
+      DATABASE_URL: postgresql://platform:platform@postgres/checkout
+      MODEL_API_KEY: ""
+      EMBEDDING_API_KEY: ""
+    restart: unless-stopped
+
+  orders:
+    <<: *app
+    command: ["uvicorn", "orders.main:app", "--host", "0.0.0.0", "--port", "8003",
+              "--log-level", "warning"]
+    environment:
+      SERVICE_NAME: orders
+      POOL_SIZE: "20"
+      DATABASE_URL: postgresql://platform:platform@postgres/orders
+      MODEL_API_KEY: ""
+      EMBEDDING_API_KEY: ""
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: platform
+      POSTGRES_DB: postgres
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # TCP comes up only after init.sql has run, so this waits for the schema.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U platform -d platform"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # ------------------------------------------------------------ control plane
+  # Embeds every product once before the catalog starts. Exits 0 even when
+  # the embedding call fails, so keyword search answers instead.
+  index-catalog:
+    <<: *app
+    command: ["python", "-m", "index_catalog.main"]
+    environment:
+      SERVICE_NAME: index-catalog
+      MODEL_API_KEY: ""
+
+  review-ui:
+    <<: *app
+    command: ["uvicorn", "review.main:app", "--host", "0.0.0.0", "--port", "8090",
+              "--log-level", "warning"]
+    environment:
+      SERVICE_NAME: review-ui
+      MODEL_API_KEY: ""            # approving and publishing need no model
+      EMBEDDING_API_KEY: ""
+    ports: ["8090:8090"]
+    restart: unless-stopped
+
+  # The contract job (Listing 3.6): `./scripts/run_contract_job.sh catalog`.
+  contract-job:
+    <<: *app
+    profiles: ["jobs"]
+    command: ["python", "-m", "contract_job.main", "run", "catalog"]
+    environment:
+      SERVICE_NAME: contract-job
+      EMBEDDING_API_KEY: ""
+      REVIEW_UI_URL: http://localhost:8090
+    volumes: ["./contracts:/contracts:ro"]
+
+  # Reports, approval from the command line and the agent client (Listing 3.8).
+  tools:
+    <<: *app
+    profiles: ["jobs"]
+    command: ["python", "-m", "tools.measure_run"]
+    environment:
+      SERVICE_NAME: tools
+      GATEWAY_URL: http://gateway:8080
+    volumes: ["./contracts:/contracts:ro"]
+
+volumes:
+  pgdata:

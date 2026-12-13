@@ -1,8 +1,4 @@
-__pycache__/
-*.pyc
-.pytest_cache/
-.venv/
-venv/
 .env
-*.log
-.claude/
+__pycache__/
+.pytest_cache/
+.env.smoke-backup

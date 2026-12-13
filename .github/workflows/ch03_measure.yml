@@ -1,0 +1,52 @@
+name: ch03_measured_run
+
+# One run with real keys, for the chapter's measured numbers (section 3.6.4).
+# Needs repository secrets MODEL_API_KEY and EMBEDDING_API_KEY.
+# Runs on demand, or on a push to a ch03 branch whose commit message
+# contains [measure], so ordinary pushes spend no API calls.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["j-ch03-**"]
+    paths: ["ch03/**", ".github/workflows/ch03_measure.yml"]
+
+jobs:
+  measure:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[measure]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          EMBEDDING_API_KEY: ${{ secrets.EMBEDDING_API_KEY }}
+        run: |
+          [ -n "$MODEL_API_KEY" ] || { echo "::error::secret MODEL_API_KEY is not set"; exit 1; }
+          [ -n "$EMBEDDING_API_KEY" ] || { echo "::error::secret EMBEDDING_API_KEY is not set"; exit 1; }
+      - name: Write .env from secrets
+        working-directory: ch03/companion/build
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          EMBEDDING_API_KEY: ${{ secrets.EMBEDDING_API_KEY }}
+        run: |
+          cp .env.example .env
+          sed -i "s|^MODEL_API_KEY=.*|MODEL_API_KEY=${MODEL_API_KEY}|" .env
+          sed -i "s|^EMBEDDING_API_KEY=.*|EMBEDDING_API_KEY=${EMBEDDING_API_KEY}|" .env
+      - name: Measured run
+        working-directory: ch03/companion/build
+        run: ./scripts/measured_run.sh
+      - name: Fallback check (invalid model key, section 3.6.4)
+        working-directory: ch03/companion/build
+        run: |
+          sed -i "s|^MODEL_API_KEY=.*|MODEL_API_KEY=invalid|" .env
+          ./scripts/run_contract_job.sh catalog --base none
+          curl -s localhost:8080/health
+          ./scripts/show_audit.sh
+      - name: Logs
+        if: always()
+        working-directory: ch03/companion/build
+        run: docker compose logs --no-color gateway catalog review-ui index-catalog 2>/dev/null | tail -60
+      - name: Remove .env
+        if: always()
+        working-directory: ch03/companion/build
+        run: rm -f .env

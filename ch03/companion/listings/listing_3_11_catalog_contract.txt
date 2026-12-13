@@ -1,0 +1,35 @@
+# Listing 3.11 The catalog search operation in the semantic contract (abridged)
+# Reading copy from chapter 3. Runnable version: build/contracts/catalog/openapi.yaml (full file).
+
+openapi: 3.1.0
+paths:
+  /catalog/search:
+    get:
+      operationId: search_catalog
+      description: >                                            #A
+        Finds products matching a shopper's words. Use it for
+        browsing and product questions. Does NOT check stock or
+        price a cart. Use get_product for live stock.
+      parameters:
+        - { name: q, in: query, required: true,
+            schema: { type: string, minLength: 2, maxLength: 200 } }
+      responses:
+        "200":
+          content: { application/json: { schema: { $ref: "#/components/schemas/SearchResult" } } }
+        "422": { $ref: "#/components/responses/Error" }         #B
+components:
+  schemas:
+    SearchResult:
+      required: [results, decision]
+      properties:
+        decision:                                               #C
+          required: [strategy, confidence, fallback_used]
+          properties:
+            strategy:      { enum: [semantic, keyword] }
+            confidence:    { type: [number, "null"] }           #D
+            fallback_used: { type: boolean }
+
+# #A The description follows the what, when and what-not rule and names the operation to use instead.
+# #B Every error response points to the one shared Error schema.
+# #C The decision block is required, so the shape never changes between semantic and keyword results.
+# #D The field is present with a null value when keyword search answered, so callers parse one shape.

@@ -43,7 +43,7 @@ class RouteTable:
         self.entries = entries
         self.embedding_model = embedding_model
 
-    def nearest(self, vector, k=2, kind="consumer"):
+    def nearest(self, vector, k=2, kind="event_type"):
         """Best k entries of one kind. An entry scores as its closest vector."""
         scored = []
         for e in self.entries:

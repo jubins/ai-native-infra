@@ -45,8 +45,8 @@ All chapters are covered by CI smoke tests that run on every pull request.
 
 - Python 3.10+
 - Docker and Docker Compose (chapters 1 to 5)
-- A model API key: chapters 1, 2, 4 and 5 read `MODEL_API_KEY` (Claude by default, OpenAI supported), and chapters 2, 4 and 5 also read `EMBEDDING_API_KEY` (Voyage AI by default); chapter 3 and appendix A read a [Gemini API key](https://aistudio.google.com). Chapters 1, 2, 4 and 5 run their smoke tests without keys.
-- `curl`, `jq`, `uuidgen` (chapter 3 smoke tests; pre-installed on macOS)
+- A model API key: chapters 1 to 5 read `MODEL_API_KEY` (Claude by default, OpenAI supported), and chapters 2 to 5 also read `EMBEDDING_API_KEY` (Voyage AI by default); appendix A reads a [Gemini API key](https://aistudio.google.com). Chapters 1 to 5 run their smoke tests without keys.
+- `curl` (chapter 3 commands; pre-installed on macOS)
 
 ---
 
@@ -88,16 +88,18 @@ See [ch02/README.md](ch02/README.md) for the full listing index and the keyless 
 
 ### Chapter 3 — API Design and Contract Evolution
 
-> Upgrades the catalog service and adds an orders service with structured errors, confidence-carrying responses, AI-generated descriptions, and idempotent writes.
+> Gives the catalog service a semantic contract: a contract job in the control plane drafts the agent-facing overlay with one model call, code classifies the change and checks the draft, a person approves it in a local review UI, and the gateway enforces the published bundle on every request with the shared error format and no model call. Also runnable: the agent client that reads the contract and corrects itself from a structured error.
 
 ```bash
 cd ch03/companion/build
-cp .env.example .env        # add GEMINI_API_KEY=your-key-here (optional)
-make up
-make smoke
+cp .env.example .env        # set MODEL_API_KEY and EMBEDDING_API_KEY
+docker compose up -d --build
+./scripts/run_contract_job.sh catalog
+./scripts/approve_review.sh latest      # or approve at http://localhost:8090
+curl -si "localhost:8080/catalog/search?q=a"
 ```
 
-See [ch03/README.md](ch03/README.md) for the full listing index and smoke test details.
+See [ch03/README.md](ch03/README.md) for the full listing index and the keyless smoke tests.
 
 ---
 
@@ -122,7 +124,7 @@ See [ch04/README.md](ch04/README.md) for the full listing index and the keyless 
 
 ### Chapter 5 — Event-Driven Architecture
 
-> Adds a semantic event router beside `orders.confirmed`: delivery notes matched against the route table, a priority that rules set and a match can only raise, enrichment on notifications, and a fallback to plain topic delivery.
+> Adds a semantic event router beside `orders.confirmed`: delivery notes matched against reviewed event types and published as derived events, an agent that consumes them, a priority that rules set and a match can only raise, and a fallback to plain topic delivery.
 
 ```bash
 cd ch05/companion/build
