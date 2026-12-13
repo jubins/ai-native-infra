@@ -90,26 +90,51 @@ def get_trace(trace_id):
     return {"trace_id": trace_id, "spans": spans[:40]}
 
 
+def _v3_search(service, minutes, limit=300):
+    """Traces of one service from Jaeger's v3 API (OTLP JSON), as lists of spans."""
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    now = time.time()
+    r = httpx.get(f"{config.JAEGER_URL}/api/v3/traces",
+                  params={"query.service_name": service,
+                          "query.start_time_min": time.strftime(fmt, time.gmtime(now - minutes * 60)),
+                          "query.start_time_max": time.strftime(fmt, time.gmtime(now + 5)),
+                          "query.num_traces": limit}, timeout=10)
+    if r.status_code == 404:
+        return []
+    traces = {}
+    for rs in (r.json().get("result") or {}).get("resourceSpans", []):
+        res = {a["key"]: _otlp_value(a["value"]) for a in rs.get("resource", {}).get("attributes", [])}
+        for ss in rs.get("scopeSpans", []):
+            for sp in ss.get("spans", []):
+                attrs = {a["key"]: _otlp_value(a["value"]) for a in sp.get("attributes", [])}
+                code = (sp.get("status") or {}).get("code")
+                traces.setdefault(sp["traceId"], []).append({
+                    "service": res.get("service.name"), "name": sp.get("name"), "attrs": attrs,
+                    "error": code in (2, "STATUS_CODE_ERROR")})
+    return list(traces.values())
+
+
+def _otlp_value(v):
+    for k in ("stringValue", "intValue", "doubleValue", "boolValue"):
+        if k in v:
+            return v[k]
+    return None
+
+
 def compare_dimensions(service="gateway", minutes=15):
     """Span attributes whose values differ most between failing and normal traces. No model."""
-    data = httpx.get(f"{config.JAEGER_URL}/api/traces",
-                     params={"service": service, "start": int((time.time() - minutes * 60) * 1e6),
-                             "end": int(time.time() * 1e6), "limit": 300},
-                     timeout=8).json().get("data", [])
     fail, base = Counter(), Counter()
     nf = nb = 0
-    for t in data:
-        procs = {k: v["serviceName"] for k, v in t["processes"].items()}
+    for spans in _v3_search(service, minutes):
         dims, failed = set(), False
-        for s in t["spans"]:
-            tags = {x["key"]: x["value"] for x in s.get("tags", [])}
-            failed |= bool(tags.get("error"))
-            dims.add(f"service.name={procs.get(s['processID'])}")
-            dims.add(f"span={s['operationName']}")
+        for s in spans:
+            failed |= s["error"]
+            dims.add(f"service.name={s['service']}")
+            dims.add(f"span={s['name']}")
             for k in ("http.response.status_code", "server.address", "error.type",
                       "messaging.destination.name", "shipping.tier"):
-                if k in tags:
-                    dims.add(f"{k}={tags[k]}")
+                if k in s["attrs"]:
+                    dims.add(f"{k}={s['attrs'][k]}")
         if failed:
             nf += 1
             fail.update(dims)
