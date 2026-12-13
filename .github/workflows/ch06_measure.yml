@@ -36,6 +36,13 @@ jobs:
       - name: Measured run
         working-directory: ch06/companion/build
         run: ./scripts/measured_run.sh
+      - name: Screenshots of the measured run
+        working-directory: ch06/companion/build
+        continue-on-error: true
+        run: |
+          pip install -q playwright
+          python -m playwright install --with-deps chromium >/dev/null
+          python scripts/screenshots.py
       - name: Fallback check (invalid model key)
         working-directory: ch06/companion/build
         run: |
