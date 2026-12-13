@@ -1,0 +1,19 @@
+# Listing 3.7 Deprecation headers on a response and the changelog entry they link to
+# Reading copy from chapter 3. Not part of the chapter 3 build.
+
+HTTP/1.1 200 OK
+Deprecation: @1793577600                                        #A
+Sunset: Mon, 01 Feb 2027 00:00:00 GMT                           #B
+Link: <https://api.shop.internal/changelog/orders#1.4.0>; rel="deprecation"
+{ "id": "ord_42", "status": "SHIPPED", "total": 25.00, "total_cents": 2500 }
+# changelog/orders.json, entry 1.4.0
+{ "version": "1.4.0", "released": "2026-11-02",
+  "changes": [
+    { "kind": "deprecated", "path": "Order.total",
+      "replacement": "Order.total_cents",                       #C
+      "removed_in": "2.0.0", "removed_no_earlier_than": "2027-02-01" } ] }  #D
+
+# #A A structured date in Unix seconds, as RFC 9745 requires. It says when the deprecation took effect.
+# #B The Sunset date uses the older HTTP date format. It must not be earlier than the Deprecation date.
+# #C The replacement field is named exactly, so a caller can switch without reading prose.
+# #D Removal needs both a version and an earliest date. A caller can plan against either.
