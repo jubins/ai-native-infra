@@ -79,14 +79,12 @@ def _detail(exc):
 
 
 def _anthropic(prompt, schema, system, max_tokens, timeout):
-    """Claude, with the schema as a forced tool so the answer is one JSON object."""
+    """Claude. The schema goes in the prompt and the reply is parsed as JSON;
+    some models reject a forced tool_choice, so no tool is used."""
     body = {
         "model": config.MODEL_NAME,
         "max_tokens": max_tokens,
-        "messages": [{"role": "user", "content": prompt}],
-        "tools": [{"name": "answer", "description": "Return the answer.",
-                   "input_schema": schema}],
-        "tool_choice": {"type": "tool", "name": "answer"},
+        "messages": [{"role": "user", "content": prompt + _schema_note(schema)}],
     }
     if system:
         body["system"] = system
@@ -98,9 +96,23 @@ def _anthropic(prompt, schema, system, max_tokens, timeout):
     r.raise_for_status()
     data = r.json()
     usage = data.get("usage", {})
-    answer = next((b.get("input") for b in data.get("content", [])
-                   if b.get("type") == "tool_use"), None)
-    return answer, usage.get("input_tokens"), usage.get("output_tokens")
+    text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+    return _parse_json(text), usage.get("input_tokens"), usage.get("output_tokens")
+
+
+def _schema_note(schema):
+    return ("\n\nAnswer with one JSON object only, no other text, that follows this"
+            " JSON Schema:\n" + json.dumps(schema))
+
+
+def _parse_json(text):
+    match = re.search(r"\{.*\}", text, re.S)
+    if not match:
+        return None
+    try:
+        return json.loads(match.group(0))
+    except json.JSONDecodeError:
+        return None
 
 
 def _openai(prompt, schema, system, max_tokens, timeout):
