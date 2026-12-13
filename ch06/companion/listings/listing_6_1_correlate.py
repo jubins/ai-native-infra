@@ -14,8 +14,8 @@ def correlate(lines):
     groups = group_by_trace(lines)                    # trace IDs, span links  #A
     for line in lines_without_trace(lines, groups):
         vector = embed(signature_of(line), timeout_s=0.25)
-        best = nearest_group(vector, groups)
-        if vector and best.score >= JOIN_THRESHOLD:                     #B
+        best = nearest_group(vector, groups) if vector else None
+        if best and best.score >= JOIN_THRESHOLD:                       #B
             best.group.add(line)
         else:
             groups.append(Group([line]))
