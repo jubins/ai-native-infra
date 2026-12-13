@@ -31,8 +31,8 @@ A practical guide to infrastructure where AI is a core architectural primitive �
 
 Each chapter folder contains:
 
-- **`companion/listings/`** — standalone runnable files, one per numbered listing in the book
-- **`companion/build/`** — a runnable platform that evolves across chapters (chapters 2 and 3 use Docker Compose; chapter 1 is standalone Python)
+- **`companion/listings/`** — one file per numbered listing in the book (reading copies of pseudocode listings, or standalone runnable files)
+- **`companion/build/`** — a runnable platform for the chapter, run with Docker Compose
 - **`README.md`** — setup instructions, listing index, and notes specific to that chapter
 
 All chapters are covered by CI smoke tests that run on every pull request.
@@ -42,8 +42,8 @@ All chapters are covered by CI smoke tests that run on every pull request.
 ## Prerequisites
 
 - Python 3.10+
-- Docker and Docker Compose (chapters 2, 3 and 5)
-- A [Gemini API key](https://aistudio.google.com) — free tier covers all exercises
+- Docker and Docker Compose (chapters 1, 2, 3 and 5)
+- A model API key: chapters 1 and 5 read `MODEL_API_KEY` (Claude by default, OpenAI supported) and chapter 5 also reads `EMBEDDING_API_KEY`; chapters 2 and 3 and appendix A read a [Gemini API key](https://aistudio.google.com)
 - `curl`, `jq`, `uuidgen` (chapter 3 smoke tests; pre-installed on macOS)
 
 ---
@@ -52,16 +52,18 @@ All chapters are covered by CI smoke tests that run on every pull request.
 
 ### Chapter 1 — The AI-Native Paradigm Shift
 
-> Introduces the bounded-intelligence envelope: structured LLM calls, deterministic fallbacks, audit logging, and scope limits.
+> Moves a routing decision off the request path: a model in the control plane proposes a routing table, deterministic code checks it against the decision guardrail specification (Table 1.2) and publishes a version, and the gateway routes every request by table lookup. Also runnable: the model-in-the-request-path anti-pattern, the autoscaler with a static floor and the self-reinforcing ranker.
 
 ```bash
-cd ch01/companion
-pip install -r requirements.txt
-export GEMINI_API_KEY="your-key-here"
-python listings/listing_1_1_structured_llm_call.py
+cd ch01/companion/build
+cp .env.example .env        # set MODEL_API_KEY (Claude by default)
+docker compose up -d --build
+./scripts/send_requests.sh
+./scripts/refresh_routing_table.sh
+./scripts/send_requests.sh
 ```
 
-See [ch01/README.md](ch01/README.md) for the full listing index.
+See [ch01/README.md](ch01/README.md) for the full listing index and the keyless smoke tests.
 
 ---
 

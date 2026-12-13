@@ -1,0 +1,89 @@
+# Chapter 1 build: the gateway routing control plane of Listing 1.2 and Table 1.2.
+#   docker compose up -d --build                           # the platform
+#   docker compose --profile anti-pattern up -d --build    # plus Listing 1.1, for measuring
+
+x-app: &app
+  build: ./app
+  env_file:
+    - path: .env
+      required: false
+  environment: &app-env
+    DATABASE_URL: postgresql://platform:platform@postgres:5432/platform
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: platform
+      POSTGRES_DB: platform
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform -d platform"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "5435:5432"
+
+  # Domain services (section 1.7). They never read the model key.
+  catalog:
+    <<: *app
+    command: ["python", "-m", "services.main"]
+    environment: {<<: *app-env, SERVICE_NAME: catalog, MODEL_API_KEY: ""}
+  checkout:
+    <<: *app
+    command: ["python", "-m", "services.main"]
+    environment: {<<: *app-env, SERVICE_NAME: checkout, MODEL_API_KEY: ""}
+  orders:
+    <<: *app
+    command: ["python", "-m", "services.main"]
+    environment: {<<: *app-env, SERVICE_NAME: orders, MODEL_API_KEY: ""}
+
+  # Fast path (Listing 1.2): table lookup only. Started with the model key blanked.
+  gateway:
+    <<: *app
+    command: ["python", "-m", "gateway.main"]
+    environment:
+      <<: *app-env
+      GATEWAY_MODE: table
+      MODEL_PROVIDER: none
+      MODEL_API_KEY: ""
+    ports:
+      - "8080:8080"
+
+  # Listing 1.1, the anti-pattern: a model call on every request.
+  # Only for measuring it beside the real gateway.
+  gateway-in-path:
+    <<: *app
+    profiles: ["anti-pattern"]
+    command: ["python", "-m", "gateway.main"]
+    environment:
+      <<: *app-env
+      GATEWAY_MODE: model_in_path
+      GATEWAY_PORT: "8081"
+    ports:
+      - "8081:8081"
+
+  # Control plane (Listing 1.2): refresh_routing_table every five minutes.
+  # scripts/refresh_routing_table.sh runs one cycle on demand.
+  control-plane:
+    <<: *app
+    command: ["python", "-m", "control_plane.main"]
+
+  # Command-line tools: `docker compose run --rm tools python -m tools.<name>`.
+  tools:
+    <<: *app
+    profiles: ["jobs"]
+    command: ["python", "-m", "tools.measure_run"]
+    environment:
+      <<: *app-env
+      GATEWAY_URL: http://gateway:8080
+
+volumes:
+  pgdata:
