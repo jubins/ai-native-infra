@@ -2,16 +2,19 @@
 
 [![ch05_build](https://github.com/jubins/ai-native-infra/actions/workflows/ch05.yml/badge.svg)](https://github.com/jubins/ai-native-infra/actions/workflows/ch05.yml)
 
-Companion code for chapter 5 of *AI-Native Infrastructure*: a semantic event
-router that reads `orders.confirmed` in its own consumer group, matches each
-delivery note against the route table and only ever adds messages.
+Companion code for chapter 5 of *AI-Native Infrastructure*. When a customer places
+an order, Checkout publishes an event to `orders.confirmed` and goes back to taking
+orders. Any service that cares about confirmed orders reads the event when it is ready.
+This build adds two readers to that flow: a semantic event router and a fulfillment agent.
 
 ## What the build adds
 
-The router never redirects an event or chooses who reads it. It reads the free-text
-`delivery_note` on `orders.confirmed` and, when the note matches a reviewed event type,
-publishes a new, derived event to that type's topic. Agents subscribe to derived topics
-like any other reader.
+Checkout still chooses the topic, and each reader still chooses its subscriptions. The
+router reads the free-text `delivery_note` on `orders.confirmed` in its own consumer
+group. When a note matches a reviewed event type, the router publishes a new, derived
+event to that type's topic, and the fulfillment agent subscribes to that topic like any
+other reader. The original event is never changed, and if the router stops, every reader
+still receives every event.
 
 | Piece | Where | Chapter |
 | ----- | ----- | ------- |
