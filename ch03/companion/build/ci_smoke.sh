@@ -19,6 +19,11 @@ wait_bundle() {   # wait_bundle <version> <seconds>
   for _ in $(seq 1 "$2"); do [ "$(bundle_served)" = "$1" ] && return 0; sleep 1; done; return 1
 }
 
+# Keep a developer's own .env (with real keys) safe: set it aside, restore on exit.
+if [ -f .env ] && [ ! -f .env.smoke-backup ]; then mv .env .env.smoke-backup; fi
+restore_env() { rm -f .env; if [ -f .env.smoke-backup ]; then mv .env.smoke-backup .env; fi; }
+trap restore_env EXIT
+
 cat > .env <<'ENV'
 MODEL_PROVIDER=fake
 EMBEDDING_PROVIDER=fake
@@ -119,5 +124,4 @@ hr
 
 hr
 echo "  passed: $PASS"; echo "  failed: $FAIL"
-rm -f .env
 if [ "$FAIL" -ne 0 ]; then docker compose logs --tail=80 gateway catalog review-ui; exit 1; fi
