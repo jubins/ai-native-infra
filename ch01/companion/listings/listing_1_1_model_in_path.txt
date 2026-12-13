@@ -1,0 +1,13 @@
+# Listing 1.1 A model in the request path
+# Pseudocode from chapter 1. Runnable version: build/app/gateway/main.py (GATEWAY_MODE=model_in_path, the gateway-in-path service)
+
+def handle_request(request):
+    backend = ask_model(                                    #A
+        prompt  = "Which backend should handle this? " + describe(request),
+        timeout = 2000 ms                                   #B
+    )
+    return forward(request, backend)                        #C
+
+# #A Every request waits on a model call, so latency and cost grow with traffic.
+# #B No schema and no fallback. A malformed answer reaches forward() unchecked.
+# #C If the model is slow, so is the request. If the model is down, so is the gateway.
