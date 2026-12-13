@@ -39,7 +39,7 @@ def main():
         page = browser.new_page(viewport={"width": 1600, "height": 1000}, device_scale_factor=2)
         for name, url, wait in shots:
             try:
-                page.goto(url, wait_until="networkidle", timeout=30000)
+                page.goto(url, wait_until="load", timeout=30000)
                 time.sleep(wait)
                 page.screenshot(path=str(OUT / f"{name}.png"), full_page=True)
                 print(f"saved {name}.png  ({url})")
